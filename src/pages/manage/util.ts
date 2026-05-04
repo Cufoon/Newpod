@@ -4,28 +4,30 @@ const commonSorterType = (
   a: Dnspod.RecordListItem,
   b: Dnspod.RecordListItem
 ) => {
-  if (a.Type === 'NS') {
-    if (b.Type === 'NS') return commonSorterRest(a, b);
+  const aType = a.Type ?? '';
+  const bType = b.Type ?? '';
+  if (aType === 'NS') {
+    if (bType === 'NS') return commonSorterRest(a, b);
     return -1;
   }
-  if (b.Type === 'NS') return 1;
-  if (a.Type === 'A') {
-    if (b.Type === 'A') return commonSorterRest(a, b);
+  if (bType === 'NS') return 1;
+  if (aType === 'A') {
+    if (bType === 'A') return commonSorterRest(a, b);
     return -1;
   }
-  if (b.Type === 'A') return 1;
-  if (a.Type === 'AAAA') {
-    if (b.Type === 'AAAA') return commonSorterRest(a, b);
+  if (bType === 'A') return 1;
+  if (aType === 'AAAA') {
+    if (bType === 'AAAA') return commonSorterRest(a, b);
     return -1;
   }
-  if (b.Type === 'AAAA') return 1;
-  if (a.Type === 'HTTPS') {
-    if (b.Type === 'HTTPS') return commonSorterRest(a, b);
+  if (bType === 'AAAA') return 1;
+  if (aType === 'HTTPS') {
+    if (bType === 'HTTPS') return commonSorterRest(a, b);
     return -1;
   }
-  if (b.Type === 'HTTPS') return 1;
-  if (a.Type < b.Type) return -1;
-  if (a.Type > b.Type) return 1;
+  if (bType === 'HTTPS') return 1;
+  if (aType < bType) return -1;
+  if (aType > bType) return 1;
   return commonSorterRest(a, b);
 };
 
@@ -33,10 +35,14 @@ const commonSorterRest = (
   a: Dnspod.RecordListItem,
   b: Dnspod.RecordListItem
 ) => {
-  if (a.Weight < b.Weight) return -1;
-  if (a.Weight > b.Weight) return 1;
-  if (a.Value < b.Value) return -1;
-  if (a.Value > b.Value) return 1;
+  const aWeight = a.Weight ?? 0;
+  const bWeight = b.Weight ?? 0;
+  if (aWeight < bWeight) return -1;
+  if (aWeight > bWeight) return 1;
+  const aValue = a.Value ?? '';
+  const bValue = b.Value ?? '';
+  if (aValue < bValue) return -1;
+  if (aValue > bValue) return 1;
   return 0;
 };
 
@@ -44,23 +50,27 @@ export const recordListSorter = (
   a: Dnspod.RecordListItem,
   b: Dnspod.RecordListItem
 ) => {
-  if (a.Status === 'DISABLE') {
-    if (b.Status === 'DISABLE') return commonSorterType(a, b);
+  const aStatus = a.Status ?? '';
+  const bStatus = b.Status ?? '';
+  if (aStatus === 'DISABLE') {
+    if (bStatus === 'DISABLE') return commonSorterType(a, b);
     return 1;
   }
-  if (b.Status === 'DISABLE') return -1;
-  if (a.Name === '@') {
-    if (b.Name === '@') return commonSorterType(a, b);
+  if (bStatus === 'DISABLE') return -1;
+  const aName = a.Name ?? '';
+  const bName = b.Name ?? '';
+  if (aName === '@') {
+    if (bName === '@') return commonSorterType(a, b);
     return -1;
   }
-  if (b.Name === '@') return 1;
-  if (a.Name === 'www') {
-    if (b.Name === 'www') return commonSorterType(a, b);
+  if (bName === '@') return 1;
+  if (aName === 'www') {
+    if (bName === 'www') return commonSorterType(a, b);
     return -1;
   }
-  if (b.Name === 'www') return 1;
-  if (a.Name < b.Name) return -1;
-  if (a.Name > b.Name) return 1;
+  if (bName === 'www') return 1;
+  if (aName < bName) return -1;
+  if (aName > bName) return 1;
   return commonSorterType(a, b);
 };
 

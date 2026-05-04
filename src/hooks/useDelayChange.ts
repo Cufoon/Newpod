@@ -19,7 +19,7 @@ const delayChange = <T = boolean>(
   const [defaultIndex] = useState<number>(params?.default ?? 0);
   const [delay] = useState<number>(params?.delay ?? 200);
   const [value, setValue] = useState<T>(dataList[defaultIndex] as T);
-  const timer = useRef<any>();
+  const timer = useRef<NodeJS.Timeout | null>(null);
 
   const delaySet = (value: T) => {
     timer.current && clearTimeout(timer.current);

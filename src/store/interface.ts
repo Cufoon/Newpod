@@ -1,8 +1,10 @@
 import type { ActionState, Action } from './action';
+import type { ProviderType } from '$service/account';
 
 export interface GlobalState {
   account_id: string;
   auth: number;
+  provider: ProviderType;
 }
 
 export type ActionData<

@@ -10,7 +10,9 @@ import styles from './record.module.scss';
 import type { Dnspod } from '$service/dnspod';
 
 interface Props {
-  data: Dnspod.RecordListItem;
+  data: Dnspod.RecordListItem & { Weight?: number; Port?: number };
+  proxyStatus?: string;
+  isCloudflare?: boolean;
   multiAdd: (v: number) => void;
   multiDelete: (v: number) => void;
   setRecordStatus: (id: number, status: string) => Promise<unknown>;
@@ -20,6 +22,8 @@ interface Props {
 
 const RecordLine: React.FC<Props> = ({
   data,
+  proxyStatus,
+  isCloudflare,
   multiAdd,
   multiDelete,
   setRecordStatus,
@@ -30,16 +34,16 @@ const RecordLine: React.FC<Props> = ({
   const [changeStatusLoading, setChangeStatusLoading] = useState(false);
   const [deleteRecordLoading, setDeleteRecordLoading] = useState(false);
 
-  const timerIdRef = useRef<NodeJS.Timeout>();
+  const timerIdRef = useRef<NodeJS.Timeout | null>(null);
   const onChangeStatus = async () => {
-    if (timerIdRef.current !== undefined) {
+    if (timerIdRef.current !== null) {
       return;
     }
     setChangeStatusLoading(true);
     const nextStatus = data.Status === 'ENABLE' ? 'DISABLE' : 'ENABLE';
     timerIdRef.current = setTimeout(async () => {
-      await setRecordStatus(data.RecordId, nextStatus);
-      timerIdRef.current = undefined;
+      await setRecordStatus(data.RecordId!, nextStatus);
+      timerIdRef.current = null;
       setChangeStatusLoading(false);
       setDeleteRecordLoading(false);
     }, 20);
@@ -50,13 +54,13 @@ const RecordLine: React.FC<Props> = ({
   };
 
   const onDeleteRecord = async () => {
-    if (timerIdRef.current !== undefined) {
+    if (timerIdRef.current !== null) {
       return;
     }
     setDeleteRecordLoading(true);
     timerIdRef.current = setTimeout(async () => {
-      await deleteRecord(data.RecordId);
-      timerIdRef.current = undefined;
+      await deleteRecord(data.RecordId!);
+      timerIdRef.current = null;
       setChangeStatusLoading(false);
       setDeleteRecordLoading(false);
     }, 20);
@@ -97,9 +101,25 @@ const RecordLine: React.FC<Props> = ({
           </div>
         </div>
         <div className={styles.recordBodyStatus}>
-          <div className={styles.recordBodyStatusItem}>
-            <Status status={data.Status} />
-          </div>
+          {!isCloudflare && (
+            <div className={styles.recordBodyStatusItem}>
+              <Status status={data.Status} />
+            </div>
+          )}
+          {proxyStatus !== undefined && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={
+                  <FontAwesomeIcon
+                    style={{ fontSize: '16px' }}
+                    icon={proxyStatus === 'ENABLE' ? ['fas', 'shield'] : ['far', 'shield']}
+                  />
+                }
+                content={`Proxy ${proxyStatus === 'ENABLE' ? '已代理' : '未代理'}`}
+                color={proxyStatus === 'ENABLE' ? 'hsl(120,38%,65%)' : 'hsl(39,38%,65%)'}
+              />
+            </div>
+          )}
           {data.Weight && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
@@ -128,6 +148,34 @@ const RecordLine: React.FC<Props> = ({
               />
             </div>
           ) : null}
+          {data.Weight !== undefined && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={
+                  <FontAwesomeIcon
+                    style={{ fontSize: '16px' }}
+                    icon={['fas', 'scale-balanced']}
+                  />
+                }
+                content={`权重 ${data.Weight}`}
+                color={'hsl(200,38%,65%)'}
+              />
+            </div>
+          )}
+          {data.Port !== undefined && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={
+                  <FontAwesomeIcon
+                    style={{ fontSize: '16px' }}
+                    icon={['fas', 'plug']}
+                  />
+                }
+                content={`端口 ${data.Port}`}
+                color={'hsl(150,38%,65%)'}
+              />
+            </div>
+          )}
           <div className={styles.recordBodyStatusItem}>
             <InfoLine
               icon={<FontAwesomeIcon icon={['fas', 'circle-arrow-down']} />}
@@ -138,7 +186,7 @@ const RecordLine: React.FC<Props> = ({
           <div className={styles.recordBodyStatusItem}>
             <InfoLine
               icon={<FontAwesomeIcon icon={['fas', 'clock']} />}
-              content={data.UpdatedOn}
+              content={data.UpdatedOn ?? '-'}
               color={'hsl(219,38%,65%)'}
             />
           </div>
@@ -150,10 +198,12 @@ const RecordLine: React.FC<Props> = ({
             className={styles.recordFooterCheck}
             style={{ color: checked ? 'rgb(22, 93, 255)' : undefined }}
             onClick={() => {
+              const recordId = data.RecordId;
+              if (recordId === undefined) return;
               if (checked) {
-                multiDelete(data.RecordId);
+                multiDelete(recordId);
               } else {
-                multiAdd(data.RecordId);
+                multiAdd(recordId);
               }
               setChecked((prev) => {
                 return !prev;
@@ -171,40 +221,42 @@ const RecordLine: React.FC<Props> = ({
             checked && styles.recordFooterRightChecked
           )}
         >
-          <div className={styles.recordFooterItem}>
-            <Popconfirm
-              disabled={checked}
-              title='删除解析记录'
-              content='确定要删除吗？'
-              onOk={() => onDeleteRecord()}
-            >
-              <Button loading={deleteRecordLoading} color={'hsl(0, 38%, 60%)'}>
-                删除
-              </Button>
-            </Popconfirm>
-          </div>
-          <div className={styles.recordFooterItem}>
-            <Popconfirm
-              disabled={checked}
-              title={data.Status === 'ENABLE' ? '暂停解析' : '继续解析'}
-              content={'确定要进行此操作吗？'}
-              onOk={() => onChangeStatus()}
-            >
-              <Button
-                loading={changeStatusLoading}
-                color={
-                  data.Status === 'ENABLE'
-                    ? 'hsl(39, 38%, 60%)'
-                    : 'hsl(120, 38%, 60%)'
-                }
+<div className={styles.recordFooterItem}>
+              <Popconfirm
+                disabled={checked}
+                title='删除解析记录'
+                content='确定要删除吗？'
+                onOk={() => onDeleteRecord()}
               >
-                {data.Status === 'ENABLE' ? '暂停解析' : '继续解析'}
-              </Button>
-            </Popconfirm>
-          </div>
-          <div className={styles.recordFooterItem}>
-            <Button onClick={() => !checked && onModifyRecord()}>修改</Button>
-          </div>
+                <Button loading={deleteRecordLoading} color={'hsl(0, 38%, 60%)'}>
+                  删除
+                </Button>
+              </Popconfirm>
+            </div>
+            {!isCloudflare && (
+              <div className={styles.recordFooterItem}>
+                <Popconfirm
+                  disabled={checked}
+                  title={data.Status === 'ENABLE' ? '暂停解析' : '继续解析'}
+                  content={'确定要进行此操作吗？'}
+                  onOk={() => onChangeStatus()}
+                >
+                  <Button
+                    loading={changeStatusLoading}
+                    color={
+                      data.Status === 'ENABLE'
+                        ? 'hsl(39, 38%, 60%)'
+                        : 'hsl(120, 38%, 60%)'
+                    }
+                  >
+                    {data.Status === 'ENABLE' ? '暂停解析' : '继续解析'}
+                  </Button>
+                </Popconfirm>
+              </div>
+            )}
+            <div className={styles.recordFooterItem}>
+              <Button onClick={() => !checked && onModifyRecord()}>修改</Button>
+            </div>
         </div>
       </div>
     </div>

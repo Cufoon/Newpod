@@ -29,6 +29,10 @@ const router = createHashRouter([
         element: <ManagePage />
       },
       {
+        path: 'manage/:domainName/cloudflare/record',
+        element: <ManagePage />
+      },
+      {
         path: 'manage/:domainName',
         element: <ManageRedirect />
       },

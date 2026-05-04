@@ -110,7 +110,7 @@ export async function getSignature(
   // ************* 步骤 3：计算签名 *************
   const kDate = await signWithSHA256HMAC(
     date,
-    encoder.encode('TC3' + secretKey)
+    encoder.encode('TC3' + secretKey).buffer
   );
   const kService = await signWithSHA256HMAC(service.service, kDate);
   const kSigning = await signWithSHA256HMAC('tc3_request', kService);

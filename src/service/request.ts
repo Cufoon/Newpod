@@ -26,8 +26,9 @@ export async function request<T, U>(
       method,
       headers: { ...(option?.headers as RawAxiosRequestHeaders) }
     };
-    if (!option?.withoutToken) {
+    if (!option?.withoutToken && !option?.headers?.Authorization) {
       options.headers = {
+        ...options.headers,
         Authorization: 'something'
       } as RawAxiosRequestHeaders;
     }
@@ -58,8 +59,8 @@ export async function request<T, U>(
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function requestGet<U = any>(url: string): Return<U> {
-  return await request<unknown, U>(url, 'GET');
+export async function requestGet<U = any>(url: string, option?: Options): Return<U> {
+  return await request<unknown, U>(url, 'GET', undefined, option);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,7 +92,16 @@ export async function requestPost<T = any, U = any>(
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function requestPut<T = any, U = any>(
   url: string,
-  data: T
+  data: T,
+  option?: Options
 ): Return<U> {
-  return await request<T, U>(url, 'PUT', data);
+  return await request<T, U>(url, 'PUT', data, option);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function requestDelete<T = any, U = any>(
+  url: string,
+  option?: Options
+): Return<U> {
+  return await request<T, U>(url, 'DELETE', undefined, option);
 }

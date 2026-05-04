@@ -1,99 +1,146 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import { vitePluginForArco } from '@arco-plugins/vite-react';
 
-// https://vitejs.dev/config/
-export default defineConfig({
-  base: './',
-  plugins: [react(), vitePluginForArco({ style: 'css' })],
-  resolve: {
-    alias: {
-      '@': '/src',
-      $assets: '/src/assets',
-      $components: '/src/components',
-      $hooks: '/src/hooks',
-      $pages: '/src/pages',
-      $service: '/src/service',
-      $src: '/src',
-      $store: '/src/store',
-      $utils: '/src/utils'
-    }
-  },
-  css: {
-    modules: {
-      exportGlobals: true,
-      generateScopedName: '[hash:base64:12]',
-      localsConvention: 'camelCaseOnly'
-    }
-  },
-  server: {
-    proxy: {
-      '/api': {
-        target: 'https://dnspod.tencentcloudapi.com/',
-        secure: false,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-        headers: {
-          host: 'dnspod.tencentcloudapi.com',
-          'content-type': 'application/json; charset=utf-8'
+function createProxyAgent(proxyUrl: string | URL) {
+  const urlObj = new URL(proxyUrl);
+  const isHttps = urlObj.protocol === 'https:';
+  const httpModule = isHttps ? require('https') : require('http');
+
+  return new httpModule.Agent({
+    host: urlObj.hostname,
+    port: urlObj.port || (isHttps ? 443 : 80),
+    proxyAuth: urlObj.username ? `${urlObj.username}:${urlObj.password}` : undefined
+  });
+}
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  const useProxy = env.USE_LOCAL_PROXY === 'true';
+  const proxyUrl = env.PROXY_URL || '';
+
+  return {
+    base: './',
+    plugins: [react(), vitePluginForArco({ style: 'css' })],
+    resolve: {
+      alias: {
+        '@': '/src',
+        $assets: '/src/assets',
+        $components: '/src/components',
+        $hooks: '/src/hooks',
+        $pages: '/src/pages',
+        $service: '/src/service',
+        $src: '/src',
+        $store: '/src/store',
+        $utils: '/src/utils'
+      }
+    },
+    css: {
+      modules: {
+        exportGlobals: true,
+        generateScopedName: '[hash:base64:12]',
+        localsConvention: 'camelCaseOnly'
+      }
+    },
+    server: {
+      proxy: {
+        '/api': {
+          target: 'https://dnspod.tencentcloudapi.com/',
+          secure: false,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
+          headers: {
+            host: 'dnspod.tencentcloudapi.com',
+            'content-type': 'application/json; charset=utf-8'
+          }
+        },
+        '/cloudflare-api': {
+          target: 'https://api.cloudflare.com/client/v4/',
+          secure: false,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/cloudflare-api/, ''),
+          configure: (proxy) => {
+            if (useProxy && proxyUrl) {
+              console.log(`[Proxy] 使用代理: ${proxyUrl}`);
+              proxy.agent = createProxyAgent(proxyUrl);
+            }
+          }
+        }
+      }
+    },
+    preview: {
+      proxy: {
+        '/api': {
+          target: 'https://dnspod.tencentcloudapi.com/',
+          secure: false,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/api/, ''),
+          headers: {
+            host: 'dnspod.tencentcloudapi.com',
+            'content-type': 'application/json; charset=utf-8'
+          }
+        },
+        '/cloudflare-api': {
+          target: 'https://api.cloudflare.com/client/v4/',
+          secure: false,
+          changeOrigin: true,
+          rewrite: (path) => path.replace(/^\/cloudflare-api/, ''),
+          configure: (proxy: any) => {
+            if (useProxy && proxyUrl) {
+              console.log(`[Proxy] 使用代理: ${proxyUrl}`);
+              proxy.agent = createProxyAgent(proxyUrl);
+            }
+          }
+        }
+      }
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('@arco-design/web-react/icon')) {
+              return 'arco_icon';
+            }
+            if (id.includes('@arco-design/web-react/es/Button')) {
+              return 'arco_button';
+            }
+            if (id.includes('@arco-design/web-react/es/Form')) {
+              return 'arco_form';
+            }
+            if (id.includes('@arco-design/web-react/es/List')) {
+              return 'arco_list';
+            }
+            if (id.includes('@arco-design/web-react/es/Select')) {
+              return 'arco_select';
+            }
+            if (id.includes('@arco-design/web-react')) {
+              return 'arco';
+            }
+            if (
+              id.includes('@fortawesome/fontawesome-svg-core') ||
+              id.includes('@fortawesome/free-regular-svg-icons') ||
+              id.includes('@fortawesome/free-solid-svg-icons') ||
+              id.includes('@fortawesome/react-fontawesome')
+            ) {
+              return 'fortawesome';
+            }
+            if (
+              id.includes('axios') ||
+              id.includes('classnames') ||
+              id.includes('localforage') ||
+              id.includes('qs') ||
+              id.includes('react') ||
+              id.includes('react-dom') ||
+              id.includes('uuid')
+            ) {
+              return 'react';
+            }
+            if (id.includes('react-router-dom')) {
+              return 'react_router';
+            }
+          }
         }
       }
     }
-  },
-  preview: {
-    proxy: {
-      '/api': {
-        target: 'https://dnspod.tencentcloudapi.com/',
-        secure: false,
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-        headers: {
-          host: 'dnspod.tencentcloudapi.com',
-          'content-type': 'application/json; charset=utf-8'
-        }
-      }
-    }
-  },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          arco_icon: ['@arco-design/web-react/icon'],
-          arco_button: ['@arco-design/web-react/es/Button'],
-          arco_form: ['@arco-design/web-react/es/Form'],
-          arco_list: ['@arco-design/web-react/es/List'],
-          arco_select: ['@arco-design/web-react/es/Select'],
-          // arco_image: ['@arco-design/web-react/es/Image'],
-          // arco_input: ['@arco-design/web-react/es/Input'],
-          // arco_input_number: ['@arco-design/web-react/es/InputNumber'],
-          // arco_message: ['@arco-design/web-react/es/Message'],
-          // arco_modal: ['@arco-design/web-react/es/Modal'],
-          // arco_popconfirm: ['@arco-design/web-react/es/Popconfirm'],
-          // arco_radio: ['@arco-design/web-react/es/Radio'],
-          arco: ['@arco-design/web-react'],
-          fortawesome: [
-            '@fortawesome/fontawesome-svg-core',
-            '@fortawesome/free-regular-svg-icons',
-            '@fortawesome/free-solid-svg-icons',
-            '@fortawesome/react-fontawesome'
-          ],
-          // axios: ['axios'],
-          // classnames: ['classnames'],
-          // localforage: ['localforage'],
-          // qs: ['qs'],
-          // uuid: ['uuid'],
-          react: [
-            'axios',
-            'classnames',
-            'localforage',
-            'qs',
-            'react',
-            'react-dom',
-            'uuid'
-          ],
-          react_router: ['react-router-dom']
-        }
-      }
-    }
-  }
+  };
 });

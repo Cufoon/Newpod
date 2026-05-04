@@ -18,6 +18,9 @@ import {
 } from '@arco-design/web-react';
 import useCheckBeforeRender from '$hooks/useCheckBeforeRender';
 import { type Dnspod, DnspodAPI } from '$service/dnspod';
+import { getCurrentAccount, getDNSProvider } from '$service/account';
+import type { DNSProvider, DNSRecord } from '$service/dns-provider';
+import { recordToUI } from '$service/cloudflare-service';
 import { createMessageLoading, GlobalMessage } from '$utils/message';
 import styles from './index.module.scss';
 import { getDottedRoot } from '$utils/util';
@@ -40,6 +43,8 @@ interface FormData {
 
   recordValue: string;
   recordMX: number;
+  recordWeight?: number;
+  recordPort?: number;
   recordTTL: number;
 }
 
@@ -58,6 +63,25 @@ const ManagePage: React.FC = () => {
     searchQuery.get('subDomain') || ''
   );
   const [init, setInit] = useState(false);
+  const [providerType, setProviderType] = useState<'dnspod' | 'cloudflare'>('dnspod');
+  const [provider, setProvider] = useState<DNSProvider | null>(null);
+  const [zoneId, setZoneId] = useState<string>('');
+  const [proxyStatusMap, setProxyStatusMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    (async () => {
+      const account = await getCurrentAccount();
+      if (!account) return;
+      const p = getDNSProvider(account);
+      setProvider(p);
+      if (providerType === 'cloudflare' && domainName && p.getDomainId) {
+        const [id, success] = await p.getDomainId(domainName);
+        if (success) {
+          setZoneId(id);
+        }
+      }
+    })();
+  }, [domainName, providerType]);
 
   const recordList = useMemo<Dnspod.RecordListItem[]>(() => {
     if (subDomain === '') {
@@ -69,9 +93,9 @@ const ManagePage: React.FC = () => {
         for (const recordListItem of originRecordList) {
           if (
             isEmailRecord(
-              recordListItem.Name,
-              recordListItem.Type,
-              recordListItem.Value
+              recordListItem.Name!,
+              recordListItem.Type!,
+              recordListItem.Value!
             )
           ) {
             result = result.concat([recordListItem]);
@@ -81,7 +105,7 @@ const ManagePage: React.FC = () => {
       }
       if (subDomain === CUFOON_NEWPOD_CERT_SERVICE) {
         for (const recordListItem of originRecordList) {
-          const tmp = recordListItem.Name.split('.');
+          const tmp = recordListItem.Name!.split('.');
           if (tmp.length > 0 && tmp[0] === '_acme-challenge') {
             result = result.concat([recordListItem]);
           }
@@ -89,15 +113,15 @@ const ManagePage: React.FC = () => {
         return result;
       }
       for (const recordListItem of originRecordList) {
-        const tmp = recordListItem.Name.split('.');
+        const tmp = recordListItem.Name!.split('.');
         if (tmp.length > 0) {
           const tmpSubDomain = tmp[tmp.length - 1];
           if (
             tmpSubDomain === subDomain &&
             !isEmailRecord(
               tmpSubDomain,
-              recordListItem.Type,
-              recordListItem.Value
+              recordListItem.Type!,
+              recordListItem.Value!
             ) &&
             notExceptedSubDomain(tmpSubDomain)
           ) {
@@ -124,7 +148,7 @@ const ManagePage: React.FC = () => {
     }
     if (originRecordList.length > 0) {
       for (const item of originRecordList) {
-        const root = getDottedRoot(item.Name);
+        const root = getDottedRoot(item.Name!);
         if (
           notExceptedSubDomain(root) &&
           nowProcessedSubdomain.indexOf(root) < 0
@@ -147,6 +171,9 @@ const ManagePage: React.FC = () => {
   useEffect(() => {
     doCheck(async () => {
       if (domainName) {
+        const path = window.location.hash;
+        const isCf = path.includes('/cloudflare/record');
+        setProviderType(isCf ? 'cloudflare' : 'dnspod');
         return true;
       }
       navigate('/');
@@ -155,34 +182,54 @@ const ManagePage: React.FC = () => {
   }, [doCheck, domainName, navigate]);
 
   const getRecordList = useCallback(async () => {
-    if (domainName) {
-      const msl = createMessageLoading();
-      msl.loading('加载解析记录');
-      const [d, e] = await DnspodAPI.getRecordListOfDomain(domainName);
-      if (e) {
+    if (!domainName) return;
+    const msl = createMessageLoading();
+    msl.loading('加载解析记录');
+
+    if (providerType === 'cloudflare' && provider && zoneId) {
+      const [records, success] = await provider.getRecordList(zoneId);
+      if (!success) {
         msl.error('加载失败');
         return;
       }
-      if (d) {
-        if (d.RecordList) {
-          let tmp: Dnspod.RecordListItem[] = [];
-          for (const recordListItem of d.RecordList) {
-            if (recordListItem.Type === 'NS' && recordListItem.Name === '@') {
-              continue;
-            }
-            tmp = tmp.concat([recordListItem]);
-          }
-          setOriginRecordList(tmp.sort(recordListSorter));
-        } else {
-          setOriginRecordList([]);
-        }
-        setInit(true);
-        msl.hide();
-        return;
-      }
-      msl.error('加载失败');
+      const tmp: Dnspod.RecordListItem[] = records.map((r: DNSRecord) => recordToUI(r) as Dnspod.RecordListItem & { Weight?: number; Port?: number });
+
+      const proxyMap: Record<string, string> = {};
+      records.forEach((r: DNSRecord) => {
+        const key = String(parseInt(r.id) || 0);
+        proxyMap[key] = r.proxied === true ? 'ENABLE' : 'DISABLE';
+      });
+      setProxyStatusMap(proxyMap);
+      setOriginRecordList(tmp);
+      setInit(true);
+      msl.hide();
+      return;
     }
-  }, [domainName]);
+
+    const [d, e] = await DnspodAPI.getRecordListOfDomain(domainName);
+    if (e) {
+      msl.error('加载失败');
+      return;
+    }
+    if (d) {
+      if (d.RecordList) {
+        let tmp: Dnspod.RecordListItem[] = [];
+        for (const recordListItem of d.RecordList) {
+          if (recordListItem.Type === 'NS' && recordListItem.Name === '@') {
+            continue;
+          }
+          tmp = tmp.concat([recordListItem]);
+        }
+        setOriginRecordList(tmp.sort(recordListSorter));
+      } else {
+        setOriginRecordList([]);
+      }
+      setInit(true);
+      msl.hide();
+      return;
+    }
+    msl.error('加载失败');
+  }, [domainName, providerType, provider, zoneId]);
 
   const getDomainInfo = useCallback(async () => {
     if (domainName) {
@@ -208,15 +255,15 @@ const ManagePage: React.FC = () => {
   }, [getDomainInfo]);
 
   const [inRefresh, setInRefresh] = useState(false);
-  const timerIdRef = useRef<NodeJS.Timeout>();
+  const timerIdRef = useRef<NodeJS.Timeout | null>(null);
   const onRefresh = () => {
-    if (timerIdRef.current !== undefined) {
+    if (timerIdRef.current !== null) {
       return;
     }
     setInRefresh(true);
     timerIdRef.current = setTimeout(async () => {
       await getRecordList();
-      timerIdRef.current = undefined;
+      timerIdRef.current = null;
       setInRefresh(false);
     }, 20);
   };
@@ -235,6 +282,16 @@ const ManagePage: React.FC = () => {
 
   const setRecordStatus = useCallback(
     async (id: number, status: string) => {
+      if (providerType === 'cloudflare' && provider && zoneId) {
+        const success = await provider.setRecordStatus(zoneId, String(id), status);
+        if (!success) {
+          GlobalMessage.error('状态修改失败');
+          return;
+        }
+        await getRecordList();
+        GlobalMessage.success('状态修改成功');
+        return;
+      }
       if (domainName) {
         const [d, e] = await DnspodAPI.setRecordStatus({
           Domain: domainName,
@@ -255,11 +312,21 @@ const ManagePage: React.FC = () => {
       }
       GlobalMessage.error('domainName为空！');
     },
-    [domainName, getRecordList]
+    [domainName, providerType, provider, zoneId, getRecordList]
   );
 
   const deleteRecord = useCallback(
     async (id: number) => {
+      if (providerType === 'cloudflare' && provider && zoneId) {
+        const success = await provider.deleteRecord(zoneId, String(id));
+        if (!success) {
+          GlobalMessage.error('删除失败');
+          return;
+        }
+        await getRecordList();
+        GlobalMessage.success('删除成功');
+        return;
+      }
       if (domainName) {
         const [d, e] = await DnspodAPI.deleteRecord({
           Domain: domainName,
@@ -279,7 +346,7 @@ const ManagePage: React.FC = () => {
       }
       GlobalMessage.error('domainName为空！');
     },
-    [domainName, getRecordList]
+    [domainName, providerType, provider, zoneId, getRecordList]
   );
 
   const [recordToEdit, setRecordToEdit] = useState<Dnspod.RecordListItem>();
@@ -361,6 +428,8 @@ const ManagePage: React.FC = () => {
         <div className={styles.listItem} key={item.RecordId}>
           <RecordLine
             data={item}
+            proxyStatus={providerType === 'cloudflare' ? proxyStatusMap[String(item.RecordId)] : undefined}
+            isCloudflare={providerType === 'cloudflare'}
             multiAdd={multiAdd}
             multiDelete={multiDelete}
             setRecordStatus={setRecordStatus}
@@ -370,7 +439,7 @@ const ManagePage: React.FC = () => {
         </div>
       );
     },
-    [deleteRecord, modifyRecord, multiAdd, multiDelete, setRecordStatus]
+    [deleteRecord, modifyRecord, multiAdd, multiDelete, setRecordStatus, providerType, proxyStatusMap]
   );
 
   const renderWaterFall = useMemo(
@@ -399,35 +468,61 @@ const ManagePage: React.FC = () => {
     try {
       const values = await addForm.validate();
       setAddModalLoading(true);
-      if (domainName !== undefined) {
-        const [d, e] = await DnspodAPI.addRecord({
-          Domain: domainName,
-          RecordType: values.recordType,
-          RecordLine: values.line,
-          Value: values.recordValue,
-          SubDomain: values.subDomain,
-          MX: values.recordMX,
-          TTL: values.recordTTL
-        });
-        if (e) {
-          GlobalMessage.error(e);
-          setAddModalLoading(false);
-          return;
+      if (domainName === undefined) {
+        setAddModalLoading(false);
+        GlobalMessage.error('DomainName为空！');
+        return;
+      }
+
+      if (providerType === 'cloudflare' && provider && zoneId) {
+        const recordData: Parameters<typeof provider.addRecord>[1] = {
+          name: values.subDomain,
+          type: values.recordType as DNSRecord['type'],
+          value: values.recordValue,
+          ttl: values.recordTTL,
+          priority: values.recordMX,
+          line: values.line
+        };
+        if (values.recordType === 'SRV') {
+          recordData.weight = values.recordWeight;
+          recordData.port = values.recordPort;
         }
-        if (d?.RecordId !== undefined && d?.RecordId !== null) {
+        const [, success] = await provider.addRecord(zoneId, recordData);
+        if (success) {
           await getRecordList();
           GlobalMessage.success('添加成功');
           setAddModalVisible(false);
           setAddModalLoading(false);
           return;
         }
-        GlobalMessage.error(d?.Error?.Message ?? '添加失败');
+        GlobalMessage.error('添加失败');
         setAddModalLoading(false);
         return;
       }
+
+      const [d, e] = await DnspodAPI.addRecord({
+        Domain: domainName,
+        RecordType: values.recordType,
+        RecordLine: values.line,
+        Value: values.recordValue,
+        SubDomain: values.subDomain,
+        MX: values.recordMX,
+        TTL: values.recordTTL
+      });
+      if (e) {
+        GlobalMessage.error(e);
+        setAddModalLoading(false);
+        return;
+      }
+      if (d?.RecordId !== undefined && d?.RecordId !== null) {
+        await getRecordList();
+        GlobalMessage.success('添加成功');
+        setAddModalVisible(false);
+        setAddModalLoading(false);
+        return;
+      }
+      GlobalMessage.error(d?.Error?.Message ?? '添加失败');
       setAddModalLoading(false);
-      GlobalMessage.error('DomainName为空！');
-      return;
     } catch (e) {
       return e;
     }
@@ -441,36 +536,62 @@ const ManagePage: React.FC = () => {
     try {
       const values = await modifyForm.validate();
       setModifyModalLoading(true);
-      if (domainName !== undefined && recordToEdit !== undefined) {
-        const [d, e] = await DnspodAPI.modifyRecord({
-          Domain: domainName,
-          RecordType: values.recordType,
-          RecordLine: values.line,
-          Value: values.recordValue,
-          SubDomain: values.subDomain,
-          MX: values.recordMX,
-          TTL: values.recordTTL,
-          RecordId: recordToEdit.RecordId
-        });
-        if (e) {
-          GlobalMessage.error(e);
-          setModifyModalLoading(false);
-          return;
+      if (domainName === undefined || recordToEdit === undefined) {
+        setModifyModalLoading(false);
+        GlobalMessage.error('DomainName或RecordToEdit为空！');
+        return;
+      }
+
+      if (providerType === 'cloudflare' && provider && zoneId) {
+        const recordData: Parameters<typeof provider.updateRecord>[2] = {
+          name: values.subDomain,
+          type: values.recordType as DNSRecord['type'],
+          value: values.recordValue,
+          ttl: values.recordTTL,
+          priority: values.recordMX,
+          line: values.line
+        };
+        if (values.recordType === 'SRV') {
+          recordData.weight = values.recordWeight;
+          recordData.port = values.recordPort;
         }
-        if (d?.RecordId !== undefined && d?.RecordId !== null) {
+        const [, success] = await provider.updateRecord(zoneId, String(recordToEdit.RecordId), recordData);
+        if (success) {
           await getRecordList();
           GlobalMessage.success('修改成功');
           setModifyModalVisible(false);
           setModifyModalLoading(false);
           return;
         }
+        GlobalMessage.error('修改失败');
         setModifyModalLoading(false);
-        GlobalMessage.error(d?.Error?.Message ?? '修改失败');
+        return;
+      }
+
+      const [d, e] = await DnspodAPI.modifyRecord({
+        Domain: domainName,
+        RecordType: values.recordType,
+        RecordLine: values.line,
+        Value: values.recordValue,
+        SubDomain: values.subDomain,
+        MX: values.recordMX,
+        TTL: values.recordTTL,
+        RecordId: recordToEdit.RecordId!
+      });
+      if (e) {
+        GlobalMessage.error(e);
+        setModifyModalLoading(false);
+        return;
+      }
+      if (d?.RecordId !== undefined && d?.RecordId !== null) {
+        await getRecordList();
+        GlobalMessage.success('修改成功');
+        setModifyModalVisible(false);
+        setModifyModalLoading(false);
         return;
       }
       setModifyModalLoading(false);
-      GlobalMessage.error('DomainName或RecordToEdit为空！');
-      return;
+      GlobalMessage.error(d?.Error?.Message ?? '修改失败');
     } catch (e) {
       return e;
     }
@@ -483,6 +604,8 @@ const ManagePage: React.FC = () => {
         recordType: recordToEdit.Type,
         line: '默认',
         recordMX: recordToEdit.MX,
+        recordWeight: (recordToEdit as Dnspod.RecordListItem & { Weight?: number }).Weight,
+        recordPort: (recordToEdit as Dnspod.RecordListItem & { Port?: number }).Port,
         recordTTL: recordToEdit.TTL,
         recordValue: recordToEdit.Value
       });
@@ -663,7 +786,7 @@ const ManagePage: React.FC = () => {
               </Form.Item>
               <Form.Item noStyle shouldUpdate>
                 {(values) => {
-                  return ['MX', 'HTTPS'].indexOf(values.recordType) > -1 ? (
+                  return ['MX', 'HTTPS', 'SRV'].indexOf(values.recordType) > -1 ? (
                     <Form.Item
                       label='优先级'
                       field='recordMX'
@@ -671,6 +794,28 @@ const ManagePage: React.FC = () => {
                     >
                       <InputNumber precision={0} hideControl />
                     </Form.Item>
+                  ) : null;
+                }}
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate>
+                {(values) => {
+                  return values.recordType === 'SRV' ? (
+                    <>
+                      <Form.Item
+                        label='权重'
+                        field='recordWeight'
+                        rules={[{ required: true }]}
+                      >
+                        <InputNumber precision={0} hideControl />
+                      </Form.Item>
+                      <Form.Item
+                        label='端口'
+                        field='recordPort'
+                        rules={[{ required: true }]}
+                      >
+                        <InputNumber precision={0} hideControl />
+                      </Form.Item>
+                    </>
                   ) : null;
                 }}
               </Form.Item>
@@ -749,7 +894,7 @@ const ManagePage: React.FC = () => {
               </Form.Item>
               <Form.Item noStyle shouldUpdate>
                 {(values) => {
-                  return ['MX', 'HTTPS'].indexOf(values.recordType) > -1 ? (
+                  return ['MX', 'HTTPS', 'SRV'].indexOf(values.recordType) > -1 ? (
                     <Form.Item
                       label='优先级'
                       field='recordMX'
@@ -757,6 +902,28 @@ const ManagePage: React.FC = () => {
                     >
                       <InputNumber precision={0} hideControl />
                     </Form.Item>
+                  ) : null;
+                }}
+              </Form.Item>
+              <Form.Item noStyle shouldUpdate>
+                {(values) => {
+                  return values.recordType === 'SRV' ? (
+                    <>
+                      <Form.Item
+                        label='权重'
+                        field='recordWeight'
+                        rules={[{ required: true }]}
+                      >
+                        <InputNumber precision={0} hideControl />
+                      </Form.Item>
+                      <Form.Item
+                        label='端口'
+                        field='recordPort'
+                        rules={[{ required: true }]}
+                      >
+                        <InputNumber precision={0} hideControl />
+                      </Form.Item>
+                    </>
                   ) : null;
                 }}
               </Form.Item>

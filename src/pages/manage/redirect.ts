@@ -22,6 +22,10 @@ const Index: React.FC = () => {
       navigate(`/manage/${tmp.substring(13)}/record`, { replace: true });
       return;
     }
+    if (tmp.indexOf('web+newpod+cloudflare://') === 0) {
+      navigate(`/manage/${tmp.substring(24)}/cloudflare/record`, { replace: true });
+      return;
+    }
     navigate(`/manage/${tmp}/record`, { replace: true });
   }, [domainNamePrefered, navigate]);
   return null;

@@ -1,7 +1,8 @@
-import React, { Key, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Image, List } from '@arco-design/web-react';
-import { type Dnspod, DnspodAPI } from '$service/dnspod';
+import { getCurrentAccount, getDNSProvider } from '$service/account';
+import type { DomainInfo } from '$service/dns-provider';
 import { createMessageLoading } from '$utils/message';
 import Status from '$components/status';
 import InfoLine from './info-line';
@@ -9,24 +10,27 @@ import styles from './index.module.scss';
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const [domainCountInfo, setDomainCountInfo] =
-    useState<Dnspod.DomainCountInfo>();
-  const [domainList, setDomainList] = useState<Dnspod.DomainListItem[]>([]);
+  const [domainList, setDomainList] = useState<DomainInfo[]>([]);
+  const [providerType, setProviderType] = useState<'dnspod' | 'cloudflare'>('dnspod');
+
   const getDomainList = async () => {
     const msl = createMessageLoading();
     msl.loading('加载账户下域名...');
-    const [d, e] = await DnspodAPI.getDomainList();
-    if (e) {
-      msl.error(e);
+    const account = await getCurrentAccount();
+    if (!account) {
+      msl.error('请先登录');
       return;
     }
-    if (d) {
-      setDomainCountInfo(d.DomainCountInfo);
-      setDomainList(d.DomainList || []);
-      msl.hide();
+
+    const provider = getDNSProvider(account);
+    const [list, success] = await provider.getDomainList();
+    if (!success) {
+      msl.error('加载失败');
       return;
     }
-    msl.error('请求出错');
+    setDomainList(list);
+    setProviderType(account.provider);
+    msl.hide();
   };
 
   useEffect(() => {
@@ -34,8 +38,8 @@ const HomePage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    console.log('domainCountInfo', domainCountInfo);
-  }, [domainCountInfo]);
+    console.log('domainList', domainList);
+  }, [domainList]);
 
   return (
     <div className={styles.homeContainer}>
@@ -60,17 +64,21 @@ const HomePage: React.FC = () => {
               key={index}
               className={styles.homeListItem}
               onClick={() => {
-                navigate(`/manage/${item.Name}/record`);
+                if (providerType === 'cloudflare') {
+                  navigate(`/manage/${item.name}/cloudflare/record`);
+                } else {
+                  navigate(`/manage/${item.name}/record`);
+                }
               }}
             >
               <div className={styles.homeListItemContent}>
                 <div className={styles.homeDomainNameLine}>
-                  <div className={styles.homeDomainName}>{item.Name}</div>
+                  <div className={styles.homeDomainName}>{item.name}</div>
                   <Image
                     className={styles.homeDomainLogo}
                     width={32}
                     height={32}
-                    src={`https://${item.Name}/favicon.ico`}
+                    src={`https://${item.name}/favicon.ico`}
                     error={
                       <img
                         style={{ background: '#000', borderRadius: '100%' }}
@@ -82,29 +90,12 @@ const HomePage: React.FC = () => {
                     }
                   />
                 </div>
-                <InfoLine title={'Punycode'} content={item.Punycode} />
-                <InfoLine
-                  title={'NS状态'}
-                  content={(item.DNSStatus && '状态错误') || '状态正常'}
-                />
-                {item.EffectiveDNS?.map(
-                  (ii: Key | null | undefined, idx: number) => {
-                    return (
-                      <InfoLine
-                        key={ii}
-                        title={`DNS服务器${idx + 1}`}
-                        content={ii}
-                      />
-                    );
-                  }
-                )}
-                <InfoLine title={'记录总数'} content={item.RecordCount} />
-                <InfoLine title={'最后更新时间'} content={item.UpdatedOn} />
-                <div
-                  style={{ width: '100%', color: 'rgb(136, 136, 136)' }}
-                >{`备注：${item.Remark || '你没有留备注'}`}</div>
+                <InfoLine title={'Punycode'} content={item.punycode || item.name} />
+                <InfoLine title={'供应商'} content={providerType === 'cloudflare' ? 'Cloudflare' : 'DNSPod'} />
+                <InfoLine title={'备注'} content={item.remark || '你没有留备注'} />
+                <InfoLine title={'创建时间'} content={item.createdOn || '-'} />
                 <div className={styles.homeDomainStatusLine}>
-                  <Status status={item.Status} />
+                  <Status status={item.status || 'enabled'} />
                 </div>
               </div>
             </div>

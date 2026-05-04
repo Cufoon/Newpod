@@ -1,11 +1,25 @@
 import storage from '../utils/storage';
+import { DNSPodService } from './dnspod-service';
+import { CloudflareService } from './cloudflare-service';
+import type { DNSProvider } from './dns-provider';
 
-interface Account {
+export type ProviderType = 'dnspod' | 'cloudflare';
+
+export type Account = {
   id: string;
   key: string;
   mark: string;
   localId: string;
-}
+  provider: ProviderType;
+  accountId?: string;
+};
+
+export const getDNSProvider = (account: Account): DNSProvider => {
+  if (account.provider === 'cloudflare') {
+    return new CloudflareService(account.key, account.accountId);
+  }
+  return new DNSPodService();
+};
 
 interface AccountStored {
   currentId: string;

@@ -17,15 +17,12 @@ const useCheckBeforeRender: () => [
   };
 
   const wrapper: React.FC<WithChildren> = useMemo(() => {
-    console.log('wrapper changed', init);
     if (!init) {
       return function Hide() {
-        console.log('hide-wrapper rendered');
         return null;
       };
     }
-    return function Wrapper({ children }) {
-      console.log('display-wrapper rendered');
+    return function Wrapper({ children }: WithChildren) {
       return children;
     };
   }, [init]);
