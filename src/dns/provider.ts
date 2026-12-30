@@ -31,6 +31,8 @@ export interface DNSProvider {
   readonly id: ProviderId;
   readonly name: string;
   readonly capabilities: ProviderCapabilities;
+  /** 可选：按具体 Zone 返回能力（聚合供应商按所属账户解析）；未实现时退回 capabilities */
+  capabilitiesFor?(zoneId?: string): ProviderCapabilities;
   listZones(): Promise<Result<DNSZone[]>>;
   listRecords(zoneId: string): Promise<Result<DNSRecord[]>>;
   /** 可选：按 ID 获取单条记录；未实现时调用方可退回 listRecords */

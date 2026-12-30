@@ -47,7 +47,98 @@ $border-radius-size: 12px;
     }
 
     &-accounts {
-      width: 220px;
+      width: 240px;
+    }
+
+    &-account {
+      &-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 200px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #fff;
+        color: rgb(61, 61, 61);
+        font-size: 13px;
+        line-height: 20px;
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+
+      &-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      &-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: #f7f8fa;
+        border: 1px solid #eef0f4;
+      }
+
+      &-info {
+        min-width: 0;
+        flex: 1;
+      }
+
+      &-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+        color: rgb(20, 26, 38);
+
+        span:first-child {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+
+      &-current {
+        flex-shrink: 0;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #e8f1ff;
+        color: #165dff;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 18px;
+      }
+
+      &-meta {
+        margin-top: 2px;
+        font-size: 12px;
+        color: rgba(20, 26, 38, 0.5);
+      }
+
+      &-empty {
+        padding: 16px;
+        text-align: center;
+        font-size: 13px;
+        color: rgba(20, 26, 38, 0.45);
+        background: #f7f8fa;
+        border-radius: 10px;
+      }
+
+      &-hint {
+        margin-top: 10px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: rgba(20, 26, 38, 0.5);
+      }
     }
 
     &-setting {
@@ -67,7 +158,26 @@ $border-radius-size: 12px;
     }
 
     &-modal {
+      width: 440px;
       max-width: 80vw;
+
+      &-section {
+        margin-bottom: 20px;
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+
+        &-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-bottom: 10px;
+          font-size: 13px;
+          font-weight: 600;
+          color: rgba(20, 26, 38, 0.75);
+        }
+      }
     }
   }
 }

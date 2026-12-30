@@ -20,7 +20,8 @@
 - **Domain layer** (`src/dns/`): `types.ts` (`DNSZone`, `DNSRecord`, `RecordData`, `RecordType`), `capabilities.ts`, `result.ts`, `record-data.ts`, `provider.ts`, `registry.ts`. No provider SDK imports.
 - **Providers** (`src/dns/providers/<id>/`): `types.ts` (vendor DTOs), `api.ts` (auth/signing/pagination/errors), `mapper.ts` (DTO ↔ domain), `index.ts` (`DNSProvider` + `ProviderDescriptor`).
 - **Built-in providers**: `dnspod` (Tencent Cloud), `cloudflare`. Registered in `src/dns/providers/index.ts`.
-- **Accounts** (`src/dns/account.ts`): `{ localId, providerId, label, credentials }` with legacy migration.
+- **Accounts** (`src/dns/account.ts`): `{ localId, providerId, label, credentials }` with legacy migration, single-account switching, and `AGGREGATE_ACCOUNT_ID` virtual selection.
+- **Aggregate** (`src/dns/aggregate.ts`): `AggregateProvider` implements `DNSProvider`, namespaces zone IDs as `aggregate:<accountId>:<zoneId>`, routes record operations to owning accounts, merges capabilities and implements `capabilitiesFor(zoneId)`.
 - **UI** (`src/pages/`, `src/components/`): depends only on domain types and `ProviderCapabilities`; never branches on provider id.
 
 ## Rules

@@ -6,8 +6,7 @@ import { IconArrowLeft, IconCheck, IconLock, IconTag, IconUser } from '@arco-des
 import Footer from '$components/footer';
 import {
   addAccount,
-  getCurrentAccount,
-  setCurrentAccountWithoutStore,
+  getCurrentAccountList,
   type Account
 } from '$dns/account';
 import { listProviderDescriptors } from '$dns/registry';
@@ -26,6 +25,7 @@ interface UserFormData {
 interface CredentialFormProps {
   descriptor: ProviderDescriptor;
   submitting: boolean;
+  hasExisting: boolean;
   onSubmit: (values: UserFormData) => Promise<void>;
 }
 
@@ -33,6 +33,7 @@ interface CredentialFormProps {
 const CredentialForm: React.FC<CredentialFormProps> = ({
   descriptor,
   submitting,
+  hasExisting,
   onSubmit
 }) => {
   const [form] = Form.useForm<UserFormData>();
@@ -101,7 +102,11 @@ const CredentialForm: React.FC<CredentialFormProps> = ({
           disabled={submitting}
           className={styles.formSubmit}
         >
-          {submitting ? '正在验证凭证...' : '添加并登录'}
+          {submitting
+            ? '正在验证凭证...'
+            : hasExisting
+              ? '添加并切换账户'
+              : '添加并登录'}
         </Button>
       </Form.Item>
     </Form>
@@ -120,8 +125,8 @@ const LoginPage: React.FC = () => {
   useEffect(() => {
     let living = true;
     (async () => {
-      const currentAccount = await getCurrentAccount();
-      if (living) setHasAccount(Boolean(currentAccount));
+      const accounts = await getCurrentAccountList();
+      if (living) setHasAccount(accounts.length > 0);
     })();
     return () => {
       living = false;
@@ -168,9 +173,8 @@ const LoginPage: React.FC = () => {
         msl.error('保存账户失败，请检查浏览器存储权限');
         return;
       }
-      setCurrentAccountWithoutStore(newAccount);
       setHasAccount(true);
-      msl.success('配置成功！');
+      msl.success(hasAccount ? '账户已添加并切换' : '配置成功！');
       await delay(500);
       msl.hide();
       navigate('/', { replace: true });
@@ -242,6 +246,7 @@ const LoginPage: React.FC = () => {
               key={descriptor.id}
               descriptor={descriptor}
               submitting={submitting}
+              hasExisting={hasAccount}
               onSubmit={onFinish}
             />
           )}

@@ -17,10 +17,14 @@ const commonSorterType = (a: DNSRecord, b: DNSRecord): number => {
   return aValue.localeCompare(bValue);
 };
 
-export const recordListSorter = (a: DNSRecord, b: DNSRecord): number => {
+export const recordListSorter = (
+  a: DNSRecord,
+  b: DNSRecord,
+  zoneName?: string
+): number => {
   if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
-  const aLabel = relativeRecordName(a.name, a.zoneId);
-  const bLabel = relativeRecordName(b.name, b.zoneId);
+  const aLabel = relativeRecordName(a.name, zoneName ?? a.zoneId);
+  const bLabel = relativeRecordName(b.name, zoneName ?? b.zoneId);
   const priority = (label: string) =>
     label === '@' ? 0 : label === 'www' ? 1 : 2;
   const pa = priority(aLabel);

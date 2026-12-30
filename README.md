@@ -129,5 +129,6 @@ export const myDnsDescriptor: ProviderDescriptor = {
 - 统一 `Result<T>` 与 `DNSError.kind` 错误分类，鉴权失效、限频、网络异常分别提示；API 业务错误（腾讯云 `Response.Error`、Cloudflare `errors`）能准确展示给用户。
 - 记录 ID 保留字符串，不再 `parseInt`；`listRecords` 自动拉全部分页；Provider 内建记录索引缓存，批量操作受控并发并汇总成功/失败结果。
 - 领域层前置校验 IPv4/IPv6、主机名、结构化记录值、TTL 与能力约束，减少无效提交。
-- 账户模型改为 `providerId + credentials`，自动迁移旧版本地存储；设置页支持多账户切换。
-- 补齐 34 个单元与 Provider 集成测试、GitHub Actions CI、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）。
+- 账户模型改为 `providerId + credentials`，自动迁移旧版本地存储；支持添加多个账户、顶部切换账户，以及「全部账户」聚合虚拟账户（合并所有账户的域名列表，操作按 zoneId 自动路由回所属账户，单个账户异常不影响其余账户展示）。
+- 修复登录页在出现纵向滚动条时的横向溢出问题。
+- 补齐 43 个单元与 Provider 集成测试、GitHub Actions CI、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）。

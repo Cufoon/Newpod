@@ -6,6 +6,7 @@ import cx from 'classnames';
 import ButtonMine from '$components/button';
 import WaterFall from '$components/waterfall';
 import { getCurrentProvider } from '$dns/account';
+import { defaultCapabilities } from '$dns/capabilities';
 import type { DNSProvider } from '$dns/provider';
 import { fail, type DNSError, type Result } from '$dns/result';
 import type { CreateRecordInput, DNSRecord } from '$dns/types';
@@ -22,6 +23,7 @@ import {
 import styles from './index.module.scss';
 
 const BATCH_CONCURRENCY = 3;
+const FALLBACK_CAPABILITIES = defaultCapabilities();
 
 interface BatchOutcome {
   id: string;
@@ -40,6 +42,14 @@ const ManagePage: React.FC = () => {
   const [originRecords, setOriginRecords] = useState<DNSRecord[]>([]);
   const [init, setInit] = useState(false);
 
+  const capabilities = useMemo(
+    () =>
+      provider
+        ? (provider.capabilitiesFor?.(zoneId) ?? provider.capabilities)
+        : undefined,
+    [provider, zoneId]
+  );
+
   const loadRecords = useCallback(async () => {
     if (!provider || !zoneId) return false;
     const res = await provider.listRecords(zoneId);
@@ -47,10 +57,12 @@ const ManagePage: React.FC = () => {
       reportProviderError(res.error, '加载');
       return false;
     }
-    setOriginRecords(res.data.sort(recordListSorter));
+    setOriginRecords(
+      res.data.sort((a, b) => recordListSorter(a, b, zoneName))
+    );
     setInit(true);
     return true;
-  }, [provider, zoneId]);
+  }, [provider, zoneId, zoneName]);
 
   useEffect(() => {
     let living = true;
@@ -61,11 +73,13 @@ const ManagePage: React.FC = () => {
         return;
       }
       setProvider(p);
+      let resolvedZoneName = zoneId;
       const zoneRes = await p.listZones();
       if (!living) return;
       if (zoneRes.ok) {
         const zone = zoneRes.data.find((item) => item.id === zoneId);
         if (zone) {
+          resolvedZoneName = zone.name;
           setZoneName(zone.name);
           setDefaultTTL(zone.defaultTTL);
         }
@@ -76,7 +90,9 @@ const ManagePage: React.FC = () => {
         reportProviderError(recRes.error, '加载');
         return;
       }
-      setOriginRecords(recRes.data.sort(recordListSorter));
+      setOriginRecords(
+        recRes.data.sort((a, b) => recordListSorter(a, b, resolvedZoneName))
+      );
       setInit(true);
     })();
     return () => {
@@ -287,13 +303,7 @@ const ManagePage: React.FC = () => {
         <RecordLine
           data={item}
           zoneName={zoneName}
-          capabilities={provider?.capabilities ?? {
-            supportedRecordTypes: [],
-            canToggleEnabled: false,
-            canToggleProxied: false,
-            supportsRecordLine: false,
-            supportsZoneRemark: false
-          }}
+          capabilities={capabilities ?? FALLBACK_CAPABILITIES}
           multiAdd={multiAdd}
           multiDelete={multiDelete}
           setRecordEnabled={setRecordEnabled}
@@ -308,7 +318,7 @@ const ManagePage: React.FC = () => {
       </div>
     ),
     [
-      provider,
+      capabilities,
       zoneName,
       multiAdd,
       multiDelete,
@@ -325,8 +335,7 @@ const ManagePage: React.FC = () => {
     [recordList, renderItem]
   );
 
-  const capabilities = provider?.capabilities;
-  const showBatchActions = isMultiMode && capabilities;
+  const showBatchActions = isMultiMode && Boolean(capabilities);
 
   return (
     <div className={styles.container}>
@@ -455,7 +464,7 @@ const ManagePage: React.FC = () => {
             title='添加解析记录'
             loading={modalLoading}
             zoneName={zoneName}
-            capabilities={provider.capabilities}
+            capabilities={capabilities ?? FALLBACK_CAPABILITIES}
             initialHost={subDomain === '@' || subDomain === '' ? '@' : subDomain}
             defaultTTL={defaultTTL}
             onCancel={() => setAddModalVisible(false)}
@@ -467,7 +476,7 @@ const ManagePage: React.FC = () => {
             title='修改解析记录'
             loading={modalLoading}
             zoneName={zoneName}
-            capabilities={provider.capabilities}
+            capabilities={capabilities ?? FALLBACK_CAPABILITIES}
             initialRecord={recordToEdit}
             onCancel={() => setModifyModalVisible(false)}
             onSubmit={onModifySubmit}

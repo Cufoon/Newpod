@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Footer from '$components/footer';
 import Navbar from '$components/nav';
-import { getCurrentAccount } from '$dns/account';
+import { getAccountSelection } from '$dns/account';
 import styles from './app.module.scss';
 
 const App: React.FC = () => {
@@ -12,8 +12,8 @@ const App: React.FC = () => {
   useEffect(() => {
     let living = true;
     (async () => {
-      const currentAccount = await getCurrentAccount();
-      if (currentAccount && living) {
+      const selection = await getAccountSelection();
+      if (selection && living) {
         setInit(true);
         return;
       }

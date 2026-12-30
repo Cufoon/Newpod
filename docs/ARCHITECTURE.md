@@ -85,6 +85,16 @@ interface DNSError {
 - **为什么在表单与 Provider 两层都做校验？**
   表单即时反馈提升体验，Provider 边界校验保证绕过 UI 直接调用契约时同样不会向厂商提交无效记录。
 
-## 6. 账户存储迁移
+## 6. 账户存储与多账户聚合
 
-本地存储 key 沿用 `DnspodAccount` 以保证老用户升级后凭证不丢失。`src/dns/account.ts` 的 `migrateLegacy` 会把 v1/v2 的 `{ id, key, provider, accountId }` 转为 v3 的 `{ providerId, credentials }`，并在下次写入时持久化新格式。
+本地存储 key 沿用 `DnspodAccount` 以保证老用户升级后凭证不丢失。`src/dns/account.ts` 的 `migrateLegacy` 会把 v1/v2 的 `{ id, key, provider, accountId }` 转为当前版本的 `{ providerId, credentials }`，并在下次写入时持久化新格式。
+
+`AccountStore.currentId` 除了保存某个账户的 `localId`，还可以保存 `AGGREGATE_ACCOUNT_ID`，表示「全部账户」聚合视图。`getAccountSelection()` 返回当前模式（单账户或聚合）、账户列表和当前账户；`getCurrentProvider()` 据此构造普通 Provider 或 `AggregateProvider`。
+
+`AggregateProvider`（`src/dns/aggregate.ts`）是一个实现 `DNSProvider` 的虚拟供应商：
+
+- 聚合后的 `zoneId` 编码为 `aggregate:<accountId>:<原始 zoneId>`，解决不同账户下同名域名 / 相同供应商 zoneId 的冲突；
+- `listZones` / `listRecords` 会合并各账户结果，单个账户失败时保留其余成功结果，并通过 `listZoneListing()` 返回失败列表供 UI 提示；
+- 增删改记录时按编码的 `zoneId` 路由回所属账户的真实 Provider，记录返回值中的 `zoneId` 统一改写为聚合 id；
+- `capabilities` 取各账户能力并集作为兜底，同时实现可选契约 `capabilitiesFor(zoneId)`，让管理页按具体 Zone 所属账户获取准确能力；
+- 删除或重置账户时 `account.ts` 会自动规范化 `currentId`（例如只剩一个账户时退出聚合视图）。
