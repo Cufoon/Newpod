@@ -7,8 +7,10 @@ import ButtonMine from '$components/button';
 import WaterFall from '$components/waterfall';
 import { getCurrentProvider } from '$dns/account';
 import type { DNSProvider } from '$dns/provider';
+import { fail, type DNSError, type Result } from '$dns/result';
 import type { CreateRecordInput, DNSRecord } from '$dns/types';
 import { GlobalMessage } from '$utils/message';
+import { reportProviderError } from '$utils/provider-error';
 import useKeepOrderSet from '$hooks/useKeepOrderSet';
 import RecordLine from './record';
 import RecordFormModal from './record-form';
@@ -18,6 +20,13 @@ import {
   recordListSorter
 } from './util';
 import styles from './index.module.scss';
+
+const BATCH_CONCURRENCY = 3;
+
+interface BatchOutcome {
+  id: string;
+  error?: DNSError;
+}
 
 const ManagePage: React.FC = () => {
   const navigate = useNavigate();
@@ -32,10 +41,10 @@ const ManagePage: React.FC = () => {
   const [init, setInit] = useState(false);
 
   const loadRecords = useCallback(async () => {
-    if (!provider || !zoneId) return;
+    if (!provider || !zoneId) return false;
     const res = await provider.listRecords(zoneId);
     if (!res.ok) {
-      GlobalMessage.error(`加载失败: ${res.error.message}`);
+      reportProviderError(res.error, '加载');
       return false;
     }
     setOriginRecords(res.data.sort(recordListSorter));
@@ -64,7 +73,7 @@ const ManagePage: React.FC = () => {
       const recRes = await p.listRecords(zoneId);
       if (!living) return;
       if (!recRes.ok) {
-        GlobalMessage.error(`加载失败: ${recRes.error.message}`);
+        reportProviderError(recRes.error, '加载');
         return;
       }
       setOriginRecords(recRes.data.sort(recordListSorter));
@@ -109,49 +118,71 @@ const ManagePage: React.FC = () => {
     [setSearchQuery]
   );
 
-  const showError = (res: { ok: false; error: { message: string } }, action: string) =>
-    GlobalMessage.error(`${action}失败: ${res.error.message}`);
+  const showError = (error: DNSError, action: string) =>
+    reportProviderError(error, action);
+
+  /** 单条操作的纯调用，供单条交互与批量任务复用 */
+  const updateEnabled = useCallback(
+    async (id: string, enabled: boolean): Promise<Result<unknown>> => {
+      if (!provider) return fail('panel', '未加载供应商', { kind: 'auth' });
+      return provider.updateRecord(zoneId, id, { enabled });
+    },
+    [provider, zoneId]
+  );
+
+  const updateProxied = useCallback(
+    async (id: string, proxied: boolean): Promise<Result<unknown>> => {
+      if (!provider) return fail('panel', '未加载供应商', { kind: 'auth' });
+      return provider.updateRecord(zoneId, id, { proxied });
+    },
+    [provider, zoneId]
+  );
+
+  const removeRecord = useCallback(
+    async (id: string): Promise<Result<unknown>> => {
+      if (!provider) return fail('panel', '未加载供应商', { kind: 'auth' });
+      return provider.deleteRecord(zoneId, id);
+    },
+    [provider, zoneId]
+  );
 
   const setRecordEnabled = useCallback(
     async (id: string, enabled: boolean) => {
-      if (!provider) return;
-      const res = await provider.updateRecord(zoneId, id, { enabled });
+      const res = await updateEnabled(id, enabled);
       if (!res.ok) {
-        showError(res, enabled ? '继续解析' : '暂停解析');
+        showError(res.error, enabled ? '继续解析' : '暂停解析');
         return;
       }
       await loadRecords();
       GlobalMessage.success('状态修改成功');
     },
-    [provider, zoneId, loadRecords]
+    [updateEnabled, loadRecords]
   );
 
   const setRecordProxied = useCallback(
     async (id: string, proxied: boolean) => {
-      if (!provider) return;
-      const res = await provider.updateRecord(zoneId, id, { proxied });
+      const res = await updateProxied(id, proxied);
       if (!res.ok) {
-        showError(res, proxied ? '开启代理' : '关闭代理');
+        showError(res.error, proxied ? '开启代理' : '关闭代理');
         return;
       }
       await loadRecords();
       GlobalMessage.success('代理设置成功');
     },
-    [provider, zoneId, loadRecords]
+    [updateProxied, loadRecords]
   );
 
   const deleteRecord = useCallback(
     async (id: string) => {
-      if (!provider) return;
-      const res = await provider.deleteRecord(zoneId, id);
+      const res = await removeRecord(id);
       if (!res.ok) {
-        showError(res, '删除');
+        showError(res.error, '删除');
         return;
       }
       await loadRecords();
       GlobalMessage.success('删除成功');
     },
-    [provider, zoneId, loadRecords]
+    [removeRecord, loadRecords]
   );
 
   const [
@@ -164,17 +195,51 @@ const ManagePage: React.FC = () => {
 
   const runBatch = async (
     key: string,
-    action: (id: string) => Promise<void>,
-    successText: string
+    action: (id: string) => Promise<Result<unknown>>,
+    successText: string,
+    failureLabel: string
   ) => {
+    const ids = [...multiSelectedId];
+    if (ids.length === 0) return;
     setMultiLoading(key);
-    for (const id of multiSelectedId) {
-      await action(id);
+    try {
+      const outcomes: BatchOutcome[] = [];
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < ids.length) {
+          const id = ids[cursor++];
+          const res = await action(id);
+          outcomes.push(res.ok ? { id } : { id, error: res.error });
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(BATCH_CONCURRENCY, ids.length) }, worker)
+      );
+
+      const failures = outcomes.filter(
+        (item): item is BatchOutcome & { error: DNSError } =>
+          item.error !== undefined
+      );
+      const succeeded = outcomes.length - failures.length;
+      clearMultiSelectedId();
+      await loadRecords();
+
+      if (failures.length === 0) {
+        GlobalMessage.success(successText);
+      } else if (succeeded === 0) {
+        showError(failures[0].error, failureLabel);
+        if (failures.length > 1) {
+          GlobalMessage.error(`${failureLabel}失败 ${failures.length} 条`);
+        }
+      } else {
+        GlobalMessage.warning(
+          `${failureLabel}：成功 ${succeeded} 条，失败 ${failures.length} 条（首条原因：${failures[0].error.message}）`,
+          4000
+        );
+      }
+    } finally {
+      setMultiLoading('');
     }
-    clearMultiSelectedId();
-    setMultiLoading('');
-    await loadRecords();
-    GlobalMessage.success(successText);
   };
 
   const [recordToEdit, setRecordToEdit] = useState<DNSRecord | undefined>();
@@ -188,7 +253,7 @@ const ManagePage: React.FC = () => {
     try {
       const res = await provider.createRecord(zoneId, input);
       if (!res.ok) {
-        showError(res, '添加');
+        showError(res.error, '添加');
         return;
       }
       await loadRecords();
@@ -205,7 +270,7 @@ const ManagePage: React.FC = () => {
     try {
       const res = await provider.updateRecord(zoneId, recordToEdit.id, input);
       if (!res.ok) {
-        showError(res, '修改');
+        showError(res.error, '修改');
         return;
       }
       await loadRecords();
@@ -221,6 +286,7 @@ const ManagePage: React.FC = () => {
       <div className={styles.listItem} key={item.id}>
         <RecordLine
           data={item}
+          zoneName={zoneName}
           capabilities={provider?.capabilities ?? {
             supportedRecordTypes: [],
             canToggleEnabled: false,
@@ -243,6 +309,7 @@ const ManagePage: React.FC = () => {
     ),
     [
       provider,
+      zoneName,
       multiAdd,
       multiDelete,
       setRecordEnabled,
@@ -299,7 +366,9 @@ const ManagePage: React.FC = () => {
             <ButtonMine
               loading={multiLoading === 'delete'}
               color={'hsl(0, 38%, 60%)'}
-              onClick={() => runBatch('delete', deleteRecord, '批量删除成功')}
+              onClick={() =>
+                runBatch('delete', removeRecord, '批量删除成功', '批量删除')
+              }
             >
               删除
             </ButtonMine>
@@ -313,8 +382,9 @@ const ManagePage: React.FC = () => {
                   onClick={() =>
                     runBatch(
                       'disable',
-                      (id) => setRecordEnabled(id, false),
-                      '批量暂停成功'
+                      (id) => updateEnabled(id, false),
+                      '批量暂停成功',
+                      '批量暂停'
                     )
                   }
                 >
@@ -328,8 +398,9 @@ const ManagePage: React.FC = () => {
                   onClick={() =>
                     runBatch(
                       'enable',
-                      (id) => setRecordEnabled(id, true),
-                      '批量恢复成功'
+                      (id) => updateEnabled(id, true),
+                      '批量恢复成功',
+                      '批量恢复'
                     )
                   }
                 >
@@ -347,8 +418,9 @@ const ManagePage: React.FC = () => {
                   onClick={() =>
                     runBatch(
                       'unproxy',
-                      (id) => setRecordProxied(id, false),
-                      '批量关闭代理成功'
+                      (id) => updateProxied(id, false),
+                      '批量关闭代理成功',
+                      '批量关闭代理'
                     )
                   }
                 >
@@ -362,8 +434,9 @@ const ManagePage: React.FC = () => {
                   onClick={() =>
                     runBatch(
                       'proxy',
-                      (id) => setRecordProxied(id, true),
-                      '批量开启代理成功'
+                      (id) => updateProxied(id, true),
+                      '批量开启代理成功',
+                      '批量开启代理'
                     )
                   }
                 >

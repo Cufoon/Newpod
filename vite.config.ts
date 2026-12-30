@@ -33,9 +33,7 @@ export default defineConfig(({ mode }) => {
         $components: '/src/components',
         $hooks: '/src/hooks',
         $pages: '/src/pages',
-        $service: '/src/service',
         $src: '/src',
-        $store: '/src/store',
         $utils: '/src/utils'
       }
     },
@@ -50,7 +48,6 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: 'https://dnspod.tencentcloudapi.com/',
-          secure: false,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
           headers: {
@@ -60,7 +57,6 @@ export default defineConfig(({ mode }) => {
         },
         '/cloudflare-api': {
           target: 'https://api.cloudflare.com/client/v4/',
-          secure: false,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/cloudflare-api/, ''),
           configure: (proxy) => {
@@ -76,7 +72,6 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api': {
           target: 'https://dnspod.tencentcloudapi.com/',
-          secure: false,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, ''),
           headers: {
@@ -86,7 +81,6 @@ export default defineConfig(({ mode }) => {
         },
         '/cloudflare-api': {
           target: 'https://api.cloudflare.com/client/v4/',
-          secure: false,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/cloudflare-api/, ''),
           configure: (proxy: { agent?: unknown }) => {

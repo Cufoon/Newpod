@@ -33,6 +33,11 @@ export interface DNSProvider {
   readonly capabilities: ProviderCapabilities;
   listZones(): Promise<Result<DNSZone[]>>;
   listRecords(zoneId: string): Promise<Result<DNSRecord[]>>;
+  /** 可选：按 ID 获取单条记录；未实现时调用方可退回 listRecords */
+  getRecord?(
+    zoneId: string,
+    recordId: string
+  ): Promise<Result<DNSRecord | undefined>>;
   createRecord(
     zoneId: string,
     input: CreateRecordInput

@@ -10,11 +10,13 @@ DNSProvider 契约 + 注册表 (dns/provider.ts, dns/registry.ts)
    ▲ 实现
    │
 供应商适配器 (dns/providers/<id>/)
-   ├── api.ts        纯 HTTP 客户端，处理鉴权/签名/分页/错误
+   ├── api.ts        纯 HTTP 客户端，处理鉴权/签名/分页/错误分类
    ├── types.ts      供应商原始 DTO（仅本目录可见）
    ├── mapper.ts     DTO ↔ 领域模型（唯一允许出现供应商字段格式的地方）
-   └── index.ts      DNSProvider 实现 + ProviderDescriptor
+   └── index.ts      DNSProvider 实现 + ProviderDescriptor（持有 RecordCache 并调用领域校验）
 ```
+
+领域层公共工具：`error-kind.ts`（错误分类）、`validation.ts`（输入校验）、`record-cache.ts`（Provider 内部记录索引）、`record-data.ts`（表单/文本互转）。
 
 依赖严格单向：领域层不 import 任何供应商代码，供应商代码不 import UI，UI 不 import 供应商代码（仅在入口 `dns/providers/index.ts` 集中注册）。
 
@@ -28,7 +30,7 @@ DNSProvider 契约 + 注册表 (dns/provider.ts, dns/registry.ts)
 | `DNSRecord.ttl` | 秒；`0` 表示供应商自动决定。 |
 | `DNSRecord.enabled` | 记录是否参与解析；无此概念的供应商恒为 `true`。 |
 | `DNSRecord.proxied` | 是否经过 CDN 代理；与 `enabled` 语义独立，仅 `canToggleProxied` 的供应商使用。 |
-| `DNSRecord.data` | 判别联合，按 `kind` 区分单值 / mail / caa / srv / svc。 |
+| `DNSRecord.data` | 判别联合，按 `kind` 区分 `single` / `mail` / `caa` / `srv` / `svc` / `ds` / `tlsa` / `sshfp`。 |
 | `providerMeta` | 供应商扩展字段逃生舱，UI 不得直接依赖。 |
 
 ## 3. 统一错误模型
@@ -37,8 +39,17 @@ DNSProvider 契约 + 注册表 (dns/provider.ts, dns/registry.ts)
 
 ```ts
 type Result<T> = { ok: true; data: T } | { ok: false; error: DNSError };
-interface DNSError { providerId: string; message: string; code?: string; httpStatus?: number }
+type DNSErrorKind = 'auth' | 'rate_limit' | 'not_found' | 'validation' | 'network' | 'unknown';
+interface DNSError {
+  providerId: string;
+  message: string;
+  kind: DNSErrorKind;
+  code?: string;
+  httpStatus?: number;
+}
 ```
+
+`error-kind.ts` 按 HTTP 状态码与厂商业务错误码归类（如腾讯云 `AuthFailure.*`、`Cloudflare 9109` → `auth`，`429` → `rate_limit`），UI 据此给出分级提示（鉴权失效时引导重新配置账户）。
 
 特别需要注意：腾讯云 API 与 Cloudflare API 都可能在 **HTTP 200** 下返回业务错误（`Response.Error` / `errors`），`api.ts` 必须检查并转成 `fail(...)`。
 
@@ -51,11 +62,11 @@ interface DNSError { providerId: string; message: string; code?: string; httpSta
    - DTO → `DNSZone` / `DNSRecord`（含 `RecordData` 各 `kind` 的解析）
    - `CreateRecordInput` / `UpdateRecordPatch` → 供应商请求体
    - 主机名 FQDN ↔ 供应商相对名的转换（可用 `normalizeRecordName` / `relativeRecordName`）
-5. `index.ts` 实现 `DNSProvider`，填写准确的 `capabilities`（UI 行为完全由此决定）。
+5. `index.ts` 实现 `DNSProvider`，填写准确的 `capabilities`（含 `supportedRecordTypes`、`proxiableTypes`、`recordLines`、`ttlRange` 等，UI 行为完全由此决定）；在 `createRecord` / `updateRecord` 入口调用 `validateRecordInput`，并用 `RecordCache` 实现 `listRecords` 建索引、`getRecord` 查索引、增删改就地更新缓存。
 6. 导出 `ProviderDescriptor`：`credentialFields` 中每个字段的 `key` 会原样存入 `Account.credentials`。
 7. 在 `src/dns/providers/index.ts` 调用 `registerProvider(...)`。
 8. 在 `vite.config.ts` 增加代理（如需要）。
-9. 为 `mapper.ts` 编写单元测试，覆盖每种 `RecordData.kind` 的双向转换与边界情况。
+9. 为 `mapper.ts`、新 Provider 的 HTTP 行为（分页、错误分类、缓存命中、校验拒绝）编写单元测试；CI 会自动运行 `pnpm test && pnpm lint && pnpm build`。
 
 ## 5. 关键设计取舍
 
@@ -69,6 +80,10 @@ interface DNSError { providerId: string; message: string; code?: string; httpSta
   这样 Cloudflare 的字符串 zone id 与 DNSPod 的域名可以共用同一套路由和调用逻辑，消除了原项目 `getDomainId?` 与 `zoneId` 状态特判。
 - **为什么保留 `providerMeta` 逃生舱？**
   允许供应商保存 UI 暂不关心的字段（如 DNSPod Punycode、Cloudflare proxiable），避免为了单个字段污染领域模型，也不丢失信息。
+- **为什么把缓存放在 Provider 而不是全局 store？**
+  缓存跟随 Provider 实例生命周期，天然按账户/供应商隔离；UI 主动 `listRecords` 覆盖缓存，增删改就地更新，批量操作无需重复全量拉取也不引入跨账户脏数据。
+- **为什么在表单与 Provider 两层都做校验？**
+  表单即时反馈提升体验，Provider 边界校验保证绕过 UI 直接调用契约时同样不会向厂商提交无效记录。
 
 ## 6. 账户存储迁移
 

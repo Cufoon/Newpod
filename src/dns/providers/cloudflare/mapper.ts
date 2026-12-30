@@ -1,4 +1,4 @@
-import { recordDataToText } from '../../record-data';
+import { recordDataFromText, recordDataToText } from '../../record-data';
 import type {
   CreateRecordInput,
   DNSRecord,
@@ -82,6 +82,10 @@ const fromCloudflareData = (record: CloudflareRecordDTO): RecordData => {
         target: data?.target ?? record.content,
         params: formatSvcParams(data)
       };
+    case 'DS':
+    case 'TLSA':
+    case 'SSHFP':
+      return recordDataFromText(type, record.content);
     default:
       return { kind: 'single', value: record.content };
   }
@@ -92,7 +96,8 @@ export const mapRecord = (record: CloudflareRecordDTO): DNSRecord => ({
   zoneId: record.zone_id ?? '',
   name: record.name.replace(/\.$/, ''),
   type: record.type as RecordType,
-  ttl: record.ttl,
+  // Cloudflare 的 TTL=1 表示自动，领域层统一用 0 表示自动
+  ttl: record.ttl === 1 ? 0 : record.ttl,
   // Cloudflare 没有「单条记录暂停解析」，proxied 是 CDN 代理开关，两者不可混同
   enabled: true,
   data: fromCloudflareData(record),
@@ -158,7 +163,7 @@ export const toCloudflareRecordInput = (
     name: input.name || zoneName,
     type: input.type,
     content,
-    ttl: input.ttl,
+    ttl: input.ttl === 0 ? 1 : input.ttl,
     proxied: input.proxied ?? false
   };
   if (priority !== undefined) result.priority = priority;
@@ -172,7 +177,7 @@ export const toCloudflarePatch = (
   const result: Partial<CloudflareRecordInput> = {};
   if (patch.name !== undefined) result.name = patch.name;
   if (patch.type !== undefined) result.type = patch.type;
-  if (patch.ttl !== undefined) result.ttl = patch.ttl;
+  if (patch.ttl !== undefined) result.ttl = patch.ttl === 0 ? 1 : patch.ttl;
   if (patch.proxied !== undefined) result.proxied = patch.proxied;
   if (patch.remark !== undefined) result.comment = patch.remark;
   if (patch.data !== undefined) {

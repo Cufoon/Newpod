@@ -48,7 +48,7 @@ class MessageLoading {
 
   info(content: string) {
     this.hide();
-    GlobalMessage.error(content);
+    GlobalMessage.info(content);
   }
 }
 

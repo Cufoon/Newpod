@@ -1,6 +1,8 @@
 import axios from 'axios';
-import { fail, ok, type Result } from '../../result';
+import { classifyCloudflareError } from '../../error-kind';
+import { fail, ok, type DNSErrorKind, type Result } from '../../result';
 import type {
+  CloudflareError,
   CloudflareListResponse,
   CloudflareRecordDTO,
   CloudflareRecordInput,
@@ -9,6 +11,26 @@ import type {
 } from './types';
 
 const API_BASE = './cloudflare-api';
+
+interface AxiosFailure {
+  message?: string;
+  response?: { status?: number; data?: { errors?: CloudflareError[] } };
+}
+
+const errorResult = <T>(error: AxiosFailure): Result<T> => {
+  const httpStatus = error.response?.status;
+  const codes = error.response?.data?.errors?.map((item) => item.code) ?? [];
+  const first = error.response?.data?.errors?.[0];
+  const kind: DNSErrorKind =
+    httpStatus !== undefined
+      ? classifyCloudflareError(httpStatus, codes)
+      : 'network';
+  return fail('cloudflare', first?.message || error.message || 'Cloudflare 请求失败', {
+    kind,
+    ...(first !== undefined ? { code: String(first.code) } : {}),
+    ...(httpStatus !== undefined ? { httpStatus } : {})
+  });
+};
 
 export class CloudflareClient {
   constructor(
@@ -28,10 +50,7 @@ export class CloudflareClient {
       });
       return ok(res.data);
     } catch (e) {
-      const err = e as { message?: string; response?: { status?: number } };
-      return fail('cloudflare', err.message || 'Cloudflare 请求失败', {
-        httpStatus: err.response?.status
-      });
+      return errorResult<T>(e as AxiosFailure);
     }
   }
 
@@ -49,23 +68,24 @@ export class CloudflareClient {
       });
       return ok(res.data);
     } catch (e) {
-      const err = e as { message?: string; response?: { status?: number } };
-      return fail('cloudflare', err.message || 'Cloudflare 请求失败', {
-        httpStatus: err.response?.status
-      });
+      return errorResult<TRes>(e as AxiosFailure);
     }
   }
 
-  private checkError<T extends { success: boolean; errors?: { code: number; message: string }[] }>(
-    res: Result<T>
-  ): Result<T> {
+  private checkError<
+    T extends { success: boolean; errors?: { code: number; message: string }[] }
+  >(res: Result<T>): Result<T> {
     if (!res.ok) return res;
     if (!res.data.success) {
       const first = res.data.errors?.[0];
+      const codes = (res.data.errors ?? []).map((item) => item.code);
       return fail(
         'cloudflare',
         first?.message || 'Cloudflare API 调用失败',
-        first ? { code: String(first.code) } : undefined
+        {
+          kind: classifyCloudflareError(undefined, codes),
+          ...(first !== undefined ? { code: String(first.code) } : {})
+        }
       );
     }
     return res;
@@ -122,7 +142,7 @@ export class CloudflareClient {
       )
     );
     if (!res.ok) return res;
-    if (!res.data.result) return fail('cloudflare', '创建记录未返回数据');
+    if (!res.data.result) return fail('cloudflare', '创建记录未返回数据', { kind: 'network' });
     return ok(res.data.result);
   }
 
@@ -142,7 +162,7 @@ export class CloudflareClient {
       )
     );
     if (!res.ok) return res;
-    if (!res.data.result) return fail('cloudflare', '更新记录未返回数据');
+    if (!res.data.result) return fail('cloudflare', '更新记录未返回数据', { kind: 'network' });
     return ok(res.data.result);
   }
 

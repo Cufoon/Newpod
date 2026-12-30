@@ -28,10 +28,13 @@ src/
 ├── dns/                           # 供应商无关的领域层（不 import 任何供应商 SDK）
 │   ├── types.ts                   # DNSZone / DNSRecord / RecordData / RecordType
 │   ├── capabilities.ts            # ProviderCapabilities 能力声明
-│   ├── result.ts                  # Result<T> / DNSError 统一错误模型
+│   ├── result.ts                  # Result<T> / DNSError 统一错误模型（含 kind 分类）
+│   ├── error-kind.ts              # HTTP 状态与两家业务错误码 → DNSErrorKind
 │   ├── provider.ts                # DNSProvider 契约 + ProviderDescriptor + 凭证 schema
 │   ├── registry.ts                # registerProvider / createProvider 注册表
 │   ├── record-data.ts             # RecordData 与表单/文本互转、FQDN 规范化
+│   ├── validation.ts              # 供应商无关的字段/TTL/主机名/能力校验
+│   ├── record-cache.ts            # Provider 内部记录索引缓存，避免批量更新反复全量拉取
 │   ├── account.ts                 # Account（providerId + credentials）与旧版数据迁移
 │   └── providers/
 │       ├── dnspod/                # 腾讯云 DNSPod：TC3 签名、API、DTO、mapper、Provider
@@ -49,7 +52,10 @@ src/
      | { kind: 'mail'; priority: number; exchange: string }                // MX
      | { kind: 'caa'; flag: number; tag: string; value: string }           // CAA
      | { kind: 'srv'; priority: number; weight: number; port: number; target: string }
-     | { kind: 'svc'; priority: number; target: string; params: string };  // HTTPS / SVCB
+     | { kind: 'svc'; priority: number; target: string; params: string }   // HTTPS / SVCB
+     | { kind: 'ds'; keyTag: number; algorithm: number; digestType: number; digest: string }
+     | { kind: 'tlsa'; usage: number; selector: number; matchingType: number; certificate: string }
+     | { kind: 'sshfp'; algorithm: number; fpType: number; fingerprint: string };
    ```
 
    UI 表单由 `recordFieldsForType(type)` 驱动；各供应商的 `mapper.ts` 负责把自家 DTO 翻译成 `RecordData`。
@@ -59,14 +65,14 @@ src/
    | 能力 | DNSPod | Cloudflare |
    | --- | --- | --- |
    | `canToggleEnabled`（暂停/恢复解析） | ✅ | ❌ |
-   | `canToggleProxied`（CDN 代理开关） | ❌ | ✅ |
-   | `supportsRecordLine`（解析线路） | ✅ | ❌ |
+   | `canToggleProxied` / `proxiableTypes` | ❌ | ✅（仅 A/AAAA/CNAME） |
+   | `supportsRecordLine` / `recordLines` | ✅（线路可选并可自定义） | ❌ |
    | `supportsZoneRemark` | ✅ | ❌ |
-   | `ttlRange` | 1–604800 | 0（自动）–86400 |
+   | `ttlRange` | 1–604800（无自动） | 0（自动）或 60–86400 |
 
    > 原项目把 Cloudflare 的 `proxied` 伪装成 DNSPod 的 `Status ENABLE/DISABLE`，导致「暂停解析」实际在切换 CDN 代理。新模型将 `enabled` 与 `proxied` 显式分离。
 
-3. **统一契约 `DNSProvider`**：`listZones` / `listRecords` / `createRecord` / `updateRecord` / `deleteRecord`，全部返回 `Result<T>`（携带 `DNSError.message`），分页由供应商内部处理，`zoneId` 与记录 `id` 对 UI 是不透明字符串（修复原项目 `parseInt(recordId)` 导致 Cloudflare 记录 ID 变成 0 的问题）。记录名统一为完整主机名（FQDN，不含末尾点），由 mapper 转换各家的相对名格式。
+3. **统一契约 `DNSProvider`**：`listZones` / `listRecords` / `createRecord` / `updateRecord` / `deleteRecord`（可选 `getRecord`），全部返回 `Result<T>`，错误带 `DNSError.kind`（`auth` / `rate_limit` / `not_found` / `validation` / `network` / `unknown`）用于 UI 分级提示；分页由供应商内部处理，Provider 内部通过 `RecordCache` 按 zone 建索引，批量更新不再反复全量拉取。`zoneId` 与记录 `id` 对 UI 是不透明字符串（修复原项目 `parseInt(recordId)` 导致 Cloudflare 记录 ID 变成 0 的问题）。记录名统一为完整主机名（FQDN，不含末尾点），由 mapper 转换各家的相对名格式；表单与 Provider 边界共用 `validateRecordInput` 做前置校验。
 
 4. **声明式凭证**：`ProviderDescriptor.credentialFields` 描述登录表单字段，登录页自动渲染；新增供应商无需修改登录页、路由、账户存储或设置页。
 
@@ -116,9 +122,10 @@ export const myDnsDescriptor: ProviderDescriptor = {
 ## 相对原 Newpod 的改进
 
 - 删除 UI 层对 `Dnspod.RecordListItem` / `DnspodAPI` 的所有直接依赖，管理页统一走 `DNSProvider`。
-- 记录值结构化建模，支持 MX / SRV / CAA / HTTPS / SVCB 的多字段编辑与展示。
-- `enabled`（解析启停）与 `proxied`（CDN 代理）语义分离，由 capabilities 驱动 UI。
-- 统一 `Result<T>` 错误模型，API 错误信息（腾讯云 `Response.Error`、Cloudflare `errors`）能准确展示给用户。
-- 记录 ID 保留字符串，不再 `parseInt`；`listRecords` 自动拉全部分页。
+- 记录值结构化建模，支持 MX / SRV / CAA / HTTPS / SVCB / DS / TLSA / SSHFP 的多字段编辑与展示。
+- `enabled`（解析启停）与 `proxied`（CDN 代理）语义分离，线路、可代理类型、TTL 自动值等均由 capabilities 驱动 UI，不再硬编码供应商规则。
+- 统一 `Result<T>` 与 `DNSError.kind` 错误分类，鉴权失效、限频、网络异常分别提示；API 业务错误（腾讯云 `Response.Error`、Cloudflare `errors`）能准确展示给用户。
+- 记录 ID 保留字符串，不再 `parseInt`；`listRecords` 自动拉全部分页；Provider 内建记录索引缓存，批量操作受控并发并汇总成功/失败结果。
+- 领域层前置校验 IPv4/IPv6、主机名、结构化记录值、TTL 与能力约束，减少无效提交。
 - 账户模型改为 `providerId + credentials`，自动迁移旧版本地存储；设置页支持多账户切换。
-- 补齐 17 个单元测试、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）。
+- 补齐 34 个单元与 Provider 集成测试、GitHub Actions CI、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）。

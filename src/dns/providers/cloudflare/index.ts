@@ -1,5 +1,7 @@
 import { defaultCapabilities } from '../../capabilities';
 import { fail, ok, type Result } from '../../result';
+import { RecordCache } from '../../record-cache';
+import { validateRecordInput } from '../../validation';
 import type {
   CreateRecordInput,
   DNSRecord,
@@ -32,6 +34,8 @@ const SUPPORTED_TYPES: readonly RecordType[] = [
   'SSHFP'
 ];
 
+const PROXIABLE_TYPES: readonly RecordType[] = ['A', 'AAAA', 'CNAME'];
+
 export class CloudflareProvider implements DNSProvider {
   readonly id = CLOUDFLARE_ID;
   readonly name = 'Cloudflare';
@@ -40,10 +44,13 @@ export class CloudflareProvider implements DNSProvider {
     supportedRecordTypes: SUPPORTED_TYPES,
     canToggleEnabled: false,
     canToggleProxied: true,
-    ttlRange: { min: 0, max: 86400, allowAuto: true }
+    proxiableTypes: PROXIABLE_TYPES,
+    // Cloudflare: 1 表示自动 TTL，可设范围 60~86400；领域层统一用 0 表示自动
+    ttlRange: { min: 60, max: 86400, allowAuto: true }
   };
 
   private readonly client: CloudflareClient;
+  private readonly cache = new RecordCache();
 
   constructor(
     token: string,
@@ -62,19 +69,37 @@ export class CloudflareProvider implements DNSProvider {
   async listRecords(zoneId: string): Promise<Result<DNSRecord[]>> {
     const res = await this.client.listRecords(zoneId);
     if (!res.ok) return res;
-    return ok(res.data.map((item) => ({ ...mapRecord(item), zoneId })));
+    const records = res.data.map((item) => ({ ...mapRecord(item), zoneId }));
+    this.cache.setZone(zoneId, records);
+    return ok(records);
+  }
+
+  async getRecord(
+    zoneId: string,
+    recordId: string
+  ): Promise<Result<DNSRecord | undefined>> {
+    const cached = this.cache.get(zoneId, recordId);
+    if (cached) return ok(cached);
+    if (this.cache.isLoaded(zoneId)) return ok(undefined);
+    const listRes = await this.listRecords(zoneId);
+    if (!listRes.ok) return listRes;
+    return ok(this.cache.get(zoneId, recordId));
   }
 
   async createRecord(
     zoneId: string,
     input: CreateRecordInput
   ): Promise<Result<DNSRecord>> {
+    const checked = validateRecordInput(input, this.capabilities, this.id);
+    if (!checked.ok) return checked;
     const res = await this.client.createRecord(
       zoneId,
       toCloudflareRecordInput(zoneId, input)
     );
     if (!res.ok) return res;
-    return ok({ ...mapRecord(res.data), zoneId });
+    const created = { ...mapRecord(res.data), zoneId };
+    this.cache.upsert(zoneId, created);
+    return ok(created);
   }
 
   async updateRecord(
@@ -82,14 +107,25 @@ export class CloudflareProvider implements DNSProvider {
     recordId: string,
     patch: UpdateRecordPatch
   ): Promise<Result<DNSRecord>> {
-    const listRes = await this.listRecords(zoneId);
-    if (!listRes.ok) return listRes;
-    const origin = listRes.data.find((item) => item.id === recordId);
-    if (!origin) return fail(CLOUDFLARE_ID, `未找到记录 ${recordId}`);
+    const originRes = await this.getRecord(zoneId, recordId);
+    if (!originRes.ok) return originRes;
+    const origin = originRes.data;
+    if (!origin) {
+      return fail(CLOUDFLARE_ID, `未找到记录 ${recordId}`, { kind: 'not_found' });
+    }
+
+    const checked = validateRecordInput(
+      { ...origin, ...patch, data: patch.data ?? origin.data },
+      this.capabilities,
+      this.id
+    );
+    if (!checked.ok) return checked;
 
     // Cloudflare 只支持代理开关，不支持单记录暂停/恢复
     if (patch.enabled !== undefined && patch.enabled !== origin.enabled) {
-      return fail(CLOUDFLARE_ID, 'Cloudflare 不支持暂停单条解析记录');
+      return fail(CLOUDFLARE_ID, 'Cloudflare 不支持暂停单条解析记录', {
+        kind: 'validation'
+      });
     }
 
     const cloudflarePatch = toCloudflarePatch(patch);
@@ -97,11 +133,16 @@ export class CloudflareProvider implements DNSProvider {
 
     const res = await this.client.updateRecord(zoneId, recordId, cloudflarePatch);
     if (!res.ok) return res;
-    return ok({ ...mapRecord(res.data), zoneId });
+    const updated = { ...mapRecord(res.data), zoneId };
+    this.cache.upsert(zoneId, updated);
+    return ok(updated);
   }
 
   async deleteRecord(zoneId: string, recordId: string): Promise<Result<void>> {
-    return this.client.deleteRecord(zoneId, recordId);
+    const res = await this.client.deleteRecord(zoneId, recordId);
+    if (!res.ok) return res;
+    this.cache.remove(zoneId, recordId);
+    return ok(undefined);
   }
 }
 

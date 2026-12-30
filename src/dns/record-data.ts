@@ -13,7 +13,10 @@ const MULTI_FIELD_TYPES: Partial<Record<RecordType, RecordDataKind>> = {
   CAA: 'caa',
   SRV: 'srv',
   HTTPS: 'svc',
-  SVCB: 'svc'
+  SVCB: 'svc',
+  DS: 'ds',
+  TLSA: 'tlsa',
+  SSHFP: 'sshfp'
 };
 
 export const recordKindForType = (type: RecordType): RecordDataKind =>
@@ -29,6 +32,18 @@ export const emptyRecordData = (type: RecordType): RecordData => {
       return { kind: 'srv', priority: 10, weight: 0, port: 0, target: '' };
     case 'svc':
       return { kind: 'svc', priority: 1, target: '', params: '' };
+    case 'ds':
+      return { kind: 'ds', keyTag: 0, algorithm: 8, digestType: 2, digest: '' };
+    case 'tlsa':
+      return {
+        kind: 'tlsa',
+        usage: 3,
+        selector: 1,
+        matchingType: 1,
+        certificate: ''
+      };
+    case 'sshfp':
+      return { kind: 'sshfp', algorithm: 2, fpType: 2, fingerprint: '' };
     default:
       return { kind: 'single', value: '' };
   }
@@ -63,6 +78,41 @@ export const recordFieldsForType = (
         { key: 'target', label: '目标主机', required: true },
         { key: 'params', label: '参数', placeholder: '可选，如 alpn=h2' }
       ];
+    case 'ds':
+      return [
+        { key: 'keyTag', label: 'Key Tag', required: true, isNumber: true },
+        { key: 'algorithm', label: '算法', required: true, isNumber: true },
+        { key: 'digestType', label: '摘要类型', required: true, isNumber: true },
+        {
+          key: 'digest',
+          label: '摘要',
+          required: true,
+          placeholder: '十六进制摘要'
+        }
+      ];
+    case 'tlsa':
+      return [
+        { key: 'usage', label: '用途', required: true, isNumber: true },
+        { key: 'selector', label: '选择器', required: true, isNumber: true },
+        {
+          key: 'matchingType',
+          label: '匹配类型',
+          required: true,
+          isNumber: true
+        },
+        { key: 'certificate', label: '证书关联数据', required: true }
+      ];
+    case 'sshfp':
+      return [
+        { key: 'algorithm', label: '算法', required: true, isNumber: true },
+        { key: 'fpType', label: '指纹类型', required: true, isNumber: true },
+        {
+          key: 'fingerprint',
+          label: '指纹',
+          required: true,
+          placeholder: '十六进制指纹'
+        }
+      ];
     default:
       return [{ key: 'value', label: '记录值', required: true }];
   }
@@ -94,6 +144,26 @@ export const recordDataToForm = (data: RecordData): RecordFormValues => {
         target: data.target,
         params: data.params
       };
+    case 'ds':
+      return {
+        keyTag: data.keyTag,
+        algorithm: data.algorithm,
+        digestType: data.digestType,
+        digest: data.digest
+      };
+    case 'tlsa':
+      return {
+        usage: data.usage,
+        selector: data.selector,
+        matchingType: data.matchingType,
+        certificate: data.certificate
+      };
+    case 'sshfp':
+      return {
+        algorithm: data.algorithm,
+        fpType: data.fpType,
+        fingerprint: data.fingerprint
+      };
   }
 };
 
@@ -108,7 +178,11 @@ export const recordDataFromForm = (
   };
   switch (recordKindForType(type)) {
     case 'mail':
-      return { kind: 'mail', priority: num('priority', 10), exchange: str('exchange') };
+      return {
+        kind: 'mail',
+        priority: num('priority', 10),
+        exchange: str('exchange')
+      };
     case 'caa':
       return { kind: 'caa', flag: num('flag'), tag: str('tag'), value: str('value') };
     case 'srv':
@@ -125,6 +199,29 @@ export const recordDataFromForm = (
         priority: num('priority', 1),
         target: str('target'),
         params: str('params')
+      };
+    case 'ds':
+      return {
+        kind: 'ds',
+        keyTag: num('keyTag'),
+        algorithm: num('algorithm', 8),
+        digestType: num('digestType', 2),
+        digest: str('digest')
+      };
+    case 'tlsa':
+      return {
+        kind: 'tlsa',
+        usage: num('usage', 3),
+        selector: num('selector', 1),
+        matchingType: num('matchingType', 1),
+        certificate: str('certificate')
+      };
+    case 'sshfp':
+      return {
+        kind: 'sshfp',
+        algorithm: num('algorithm', 2),
+        fpType: num('fpType', 2),
+        fingerprint: str('fingerprint')
       };
     default:
       return { kind: 'single', value: str('value') };
@@ -146,6 +243,12 @@ export const recordDataToText = (data: RecordData): string => {
       return data.params
         ? `${data.priority} ${data.target} ${data.params}`
         : `${data.priority} ${data.target}`;
+    case 'ds':
+      return `${data.keyTag} ${data.algorithm} ${data.digestType} ${data.digest}`;
+    case 'tlsa':
+      return `${data.usage} ${data.selector} ${data.matchingType} ${data.certificate}`;
+    case 'sshfp':
+      return `${data.algorithm} ${data.fpType} ${data.fingerprint}`;
   }
 };
 
@@ -191,6 +294,35 @@ export const recordDataFromText = (
         priority: Number(priority) || 0,
         target: target || '.',
         params: params.join(' ')
+      };
+    }
+    case 'ds': {
+      const [keyTag, algorithm, digestType, ...rest] = trimmed.split(/\s+/);
+      return {
+        kind: 'ds',
+        keyTag: Number(keyTag) || 0,
+        algorithm: Number(algorithm) || 0,
+        digestType: Number(digestType) || 0,
+        digest: rest.join('')
+      };
+    }
+    case 'tlsa': {
+      const [usage, selector, matchingType, ...rest] = trimmed.split(/\s+/);
+      return {
+        kind: 'tlsa',
+        usage: Number(usage) || 0,
+        selector: Number(selector) || 0,
+        matchingType: Number(matchingType) || 0,
+        certificate: rest.join(' ')
+      };
+    }
+    case 'sshfp': {
+      const [algorithm, fpType, ...rest] = trimmed.split(/\s+/);
+      return {
+        kind: 'sshfp',
+        algorithm: Number(algorithm) || 0,
+        fpType: Number(fpType) || 0,
+        fingerprint: rest.join('')
       };
     }
     default:

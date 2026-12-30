@@ -1,5 +1,7 @@
 import { defaultCapabilities } from '../../capabilities';
 import { fail, ok, type Result } from '../../result';
+import { RecordCache } from '../../record-cache';
+import { validateRecordInput } from '../../validation';
 import type {
   CreateRecordInput,
   DNSRecord,
@@ -38,8 +40,30 @@ const SUPPORTED_TYPES: readonly RecordType[] = [
   'SVCB'
 ];
 
+/** DNSPod 常见解析线路，UI 由 capabilities 渲染并允许自定义输入 */
+const RECORD_LINES: readonly string[] = [
+  '默认',
+  '电信',
+  '联通',
+  '移动',
+  '教育网',
+  '百度',
+  '谷歌',
+  '境外',
+  '海外',
+  '阿里云',
+  '腾讯云'
+];
+
 const PAGE_SIZE_DOMAINS = 100;
 const PAGE_SIZE_RECORDS = 300;
+
+const numericRecordId = (recordId: string): Result<number> => {
+  const num = Number(recordId);
+  return Number.isSafeInteger(num) && num > 0
+    ? ok(num)
+    : fail(DNSPOD_ID, `无效的记录 ID: ${recordId}`, { kind: 'validation' });
+};
 
 export class DnspodProvider implements DNSProvider {
   readonly id = DNSPOD_ID;
@@ -50,10 +74,12 @@ export class DnspodProvider implements DNSProvider {
     canToggleEnabled: true,
     supportsRecordLine: true,
     supportsZoneRemark: true,
-    ttlRange: { min: 1, max: 604800 }
+    recordLines: RECORD_LINES,
+    ttlRange: { min: 1, max: 604800, allowAuto: false }
   };
 
   private readonly client: DnspodClient;
+  private readonly cache = new RecordCache();
 
   constructor(
     secretId: string,
@@ -95,34 +121,48 @@ export class DnspodProvider implements DNSProvider {
         Limit: PAGE_SIZE_RECORDS
       });
       if (!res.ok) return res;
-      const page = (res.data.RecordList ?? []).filter(
-        (item) => !isSystemNSRecord(item)
-      );
+      const rawPage = res.data.RecordList ?? [];
+      const page = rawPage.filter((item) => !isSystemNSRecord(item));
       records.push(...page.map((item) => mapRecord(item, zoneId)));
-      offset += (res.data.RecordList ?? []).length;
+      offset += rawPage.length;
       if (
-        (res.data.RecordList ?? []).length < PAGE_SIZE_RECORDS ||
+        rawPage.length < PAGE_SIZE_RECORDS ||
         offset >= (res.data.TotalCount ?? 0)
       ) {
         break;
       }
     }
+    this.cache.setZone(zoneId, records);
     return ok(records);
+  }
+
+  async getRecord(
+    zoneId: string,
+    recordId: string
+  ): Promise<Result<DNSRecord | undefined>> {
+    const cached = this.cache.get(zoneId, recordId);
+    if (cached) return ok(cached);
+    if (this.cache.isLoaded(zoneId)) return ok(undefined);
+    const listRes = await this.listRecords(zoneId);
+    if (!listRes.ok) return listRes;
+    return ok(this.cache.get(zoneId, recordId));
   }
 
   async createRecord(
     zoneId: string,
     input: CreateRecordInput
   ): Promise<Result<DNSRecord>> {
+    const checked = validateRecordInput(input, this.capabilities, this.id);
+    if (!checked.ok) return checked;
     const res = await this.client.call<
       ReturnType<typeof toDnspodRecordPayload>,
       { RecordId?: number; RequestId?: string }
     >('CreateRecord', toDnspodRecordPayload(zoneId, input));
     if (!res.ok) return res;
     if (res.data.RecordId === undefined) {
-      return fail(DNSPOD_ID, 'CreateRecord 未返回记录 ID');
+      return fail(DNSPOD_ID, 'CreateRecord 未返回记录 ID', { kind: 'network' });
     }
-    return ok({
+    const created: DNSRecord = {
       id: String(res.data.RecordId),
       zoneId,
       name: input.name,
@@ -133,7 +173,9 @@ export class DnspodProvider implements DNSProvider {
       line: input.line ?? '默认',
       proxied: undefined,
       remark: input.remark
-    });
+    };
+    this.cache.upsert(zoneId, created);
+    return ok(created);
   }
 
   async updateRecord(
@@ -141,16 +183,24 @@ export class DnspodProvider implements DNSProvider {
     recordId: string,
     patch: UpdateRecordPatch
   ): Promise<Result<DNSRecord>> {
-    const listRes = await this.listRecords(zoneId);
-    if (!listRes.ok) return listRes;
-    const origin = listRes.data.find((item) => item.id === recordId);
-    if (!origin) return fail(DNSPOD_ID, `未找到记录 ${recordId}`);
+    const targetId = numericRecordId(recordId);
+    if (!targetId.ok) return targetId;
+
+    const originRes = await this.getRecord(zoneId, recordId);
+    if (!originRes.ok) return originRes;
+    const origin = originRes.data;
+    if (!origin) {
+      return fail(DNSPOD_ID, `未找到记录 ${recordId}`, { kind: 'not_found' });
+    }
 
     const next: DNSRecord = {
       ...origin,
       ...patch,
       data: patch.data ?? origin.data
     };
+
+    const checked = validateRecordInput(next, this.capabilities, this.id);
+    if (!checked.ok) return checked;
 
     const statusChanged = patch.enabled !== undefined && patch.enabled !== origin.enabled;
     const contentChanged =
@@ -167,7 +217,7 @@ export class DnspodProvider implements DNSProvider {
         SimpleResponse
       >('ModifyRecordStatus', {
         Domain: zoneId,
-        RecordId: Number(recordId),
+        RecordId: targetId.data,
         Status: next.enabled ? 'ENABLE' : 'DISABLE'
       });
       if (!statusRes.ok) return statusRes;
@@ -185,22 +235,26 @@ export class DnspodProvider implements DNSProvider {
       const modifyRes = await this.client.call<
         typeof payload & { RecordId: number },
         { RecordId?: number; RequestId?: string }
-      >('ModifyRecord', { ...payload, RecordId: Number(recordId) });
+      >('ModifyRecord', { ...payload, RecordId: targetId.data });
       if (!modifyRes.ok) return modifyRes;
     }
 
+    this.cache.upsert(zoneId, next);
     return ok(next);
   }
 
   async deleteRecord(zoneId: string, recordId: string): Promise<Result<void>> {
+    const targetId = numericRecordId(recordId);
+    if (!targetId.ok) return targetId;
     const res = await this.client.call<
       { Domain: string; RecordId: number },
       SimpleResponse
     >('DeleteRecord', {
       Domain: zoneId,
-      RecordId: Number(recordId)
+      RecordId: targetId.data
     });
     if (!res.ok) return res;
+    this.cache.remove(zoneId, recordId);
     return ok(undefined);
   }
 }

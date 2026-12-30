@@ -12,6 +12,7 @@ import styles from './record.module.scss';
 
 interface Props {
   data: DNSRecord;
+  zoneName: string;
   capabilities: ProviderCapabilities;
   multiAdd: (id: string) => void;
   multiDelete: (id: string) => void;
@@ -23,6 +24,7 @@ interface Props {
 
 const RecordLine: React.FC<Props> = ({
   data,
+  zoneName,
   capabilities,
   multiAdd,
   multiDelete,
@@ -50,7 +52,7 @@ const RecordLine: React.FC<Props> = ({
   };
 
   const valueText = recordDataToText(data.data);
-  const hostLabel = relativeRecordName(data.name, data.zoneId);
+  const hostLabel = relativeRecordName(data.name, zoneName);
 
   return (
     <div
@@ -164,10 +166,37 @@ const RecordLine: React.FC<Props> = ({
               />
             </div>
           )}
+          {data.data.kind === 'ds' && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                content={`DS ${data.data.keyTag} ${data.data.algorithm} ${data.data.digestType}`}
+                color={'hsl(200,38%,65%)'}
+              />
+            </div>
+          )}
+          {data.data.kind === 'tlsa' && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                content={`TLSA ${data.data.usage} ${data.data.selector} ${data.data.matchingType}`}
+                color={'hsl(200,38%,65%)'}
+              />
+            </div>
+          )}
+          {data.data.kind === 'sshfp' && (
+            <div className={styles.recordBodyStatusItem}>
+              <InfoLine
+                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                content={`SSHFP ${data.data.algorithm} ${data.data.fpType}`}
+                color={'hsl(200,38%,65%)'}
+              />
+            </div>
+          )}
           <div className={styles.recordBodyStatusItem}>
             <InfoLine
               icon={<FontAwesomeIcon icon={['fas', 'circle-arrow-down']} />}
-              content={`${data.ttl}秒`}
+              content={data.ttl === 0 ? 'TTL 自动' : `${data.ttl}秒`}
               color={'hsl(255,38%,65%)'}
             />
           </div>

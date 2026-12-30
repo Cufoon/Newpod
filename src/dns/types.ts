@@ -36,7 +36,27 @@ export type RecordData =
       port: number;
       target: string;
     }
-  | { kind: 'svc'; priority: number; target: string; params: string };
+  | { kind: 'svc'; priority: number; target: string; params: string }
+  | {
+      kind: 'ds';
+      keyTag: number;
+      algorithm: number;
+      digestType: number;
+      digest: string;
+    }
+  | {
+      kind: 'tlsa';
+      usage: number;
+      selector: number;
+      matchingType: number;
+      certificate: string;
+    }
+  | {
+      kind: 'sshfp';
+      algorithm: number;
+      fpType: number;
+      fingerprint: string;
+    };
 
 export type RecordDataKind = RecordData['kind'];
 

@@ -1,25 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, Modal, Select, Switch } from '@arco-design/web-react';
 import type { ProviderCapabilities } from '$dns/capabilities';
 import {
   emptyRecordData,
+  normalizeRecordName,
   recordDataFromForm,
   recordDataToForm,
-  recordFieldsForType
+  recordFieldsForType,
+  relativeRecordName
 } from '$dns/record-data';
-import { normalizeRecordName, relativeRecordName } from '$dns/record-data';
-import type {
-  CreateRecordInput,
-  DNSRecord,
-  RecordData,
-  RecordType
-} from '$dns/types';
+import type { CreateRecordInput, DNSRecord, RecordType } from '$dns/types';
+import { validateRecordInput } from '$dns/validation';
+import { GlobalMessage } from '$utils/message';
 
 interface FormValues {
   host: string;
   recordType: RecordType;
   line?: string;
   ttl: number;
+  autoTTL?: boolean;
   proxied?: boolean;
   [key: string]: string | number | boolean | undefined;
 }
@@ -37,8 +36,6 @@ interface Props {
   onSubmit: (input: CreateRecordInput) => Promise<void>;
 }
 
-const PROXIABLE_TYPES = new Set<RecordType>(['A', 'AAAA', 'CNAME']);
-
 const RecordFormModal: React.FC<Props> = ({
   visible,
   title,
@@ -52,51 +49,75 @@ const RecordFormModal: React.FC<Props> = ({
   onSubmit
 }) => {
   const [form] = Form.useForm<FormValues>();
-  const [recordType, setRecordType] = useState<RecordType>(
-    initialRecord?.type ?? 'A'
-  );
+  const recordType =
+    (Form.useWatch('recordType', form) as RecordType | undefined) ?? 'A';
+  const autoTTL = Boolean(Form.useWatch('autoTTL', form));
+
+  const ttlRange = capabilities.ttlRange;
+  const ttlMin = ttlRange?.min ?? 1;
+  const ttlMax = ttlRange?.max ?? 604800;
+  const allowAutoTTL = Boolean(ttlRange?.allowAuto);
+  const proxiableTypes = capabilities.proxiableTypes ?? [];
+  const suggestedTTL =
+    defaultTTL !== undefined && defaultTTL >= ttlMin && defaultTTL <= ttlMax
+      ? defaultTTL
+      : ttlMin;
 
   useEffect(() => {
     if (!visible) return;
     if (initialRecord) {
-      const dataFields = recordDataToForm(initialRecord.data);
+      const isAuto = allowAutoTTL && initialRecord.ttl === 0;
       form.setFieldsValue({
         host: relativeRecordName(initialRecord.name, zoneName),
         recordType: initialRecord.type,
         line: initialRecord.line || '默认',
         ttl: initialRecord.ttl,
+        autoTTL: isAuto,
         proxied: initialRecord.proxied ?? false,
-        ...dataFields
+        ...recordDataToForm(initialRecord.data)
       } as FormValues);
     } else {
       form.setFieldsValue({
         host: initialHost || '@',
         recordType: 'A',
         line: '默认',
-        ttl: defaultTTL ?? 600,
+        ttl: suggestedTTL,
+        autoTTL: false,
         proxied: false,
-        ...recordDataToForm({ kind: 'single', value: '' })
+        ...recordDataToForm(emptyRecordData('A'))
       } as FormValues);
     }
-  }, [visible, initialRecord, initialHost, defaultTTL, zoneName, form]);
+  }, [
+    visible,
+    initialRecord,
+    initialHost,
+    suggestedTTL,
+    allowAutoTTL,
+    zoneName,
+    form
+  ]);
 
   const fields = recordFieldsForType(recordType);
-  const ttlRange = capabilities.ttlRange;
 
   const handleSubmit = async () => {
     const values = await form.validate();
-    const data: RecordData = recordDataFromForm(values.recordType, values);
     const host = String(values.host || '@').trim();
-    await onSubmit({
+    const input: CreateRecordInput = {
       name: normalizeRecordName(host, zoneName),
       type: values.recordType,
-      ttl: Number(values.ttl),
-      data,
+      ttl: autoTTL ? 0 : Number(values.ttl),
+      data: recordDataFromForm(values.recordType, values),
       ...(capabilities.supportsRecordLine ? { line: values.line || '默认' } : {}),
-      ...(capabilities.canToggleProxied && PROXIABLE_TYPES.has(values.recordType)
+      ...(capabilities.canToggleProxied && proxiableTypes.includes(values.recordType)
         ? { proxied: Boolean(values.proxied) }
         : {})
-    });
+    };
+    const checked = validateRecordInput(input, capabilities, 'panel');
+    if (!checked.ok) {
+      GlobalMessage.error(checked.error.message);
+      return;
+    }
+    await onSubmit(input);
   };
 
   return (
@@ -115,8 +136,12 @@ const RecordFormModal: React.FC<Props> = ({
         onValuesChange={(changed) => {
           if (changed.recordType) {
             const type = changed.recordType as RecordType;
-            setRecordType(type);
             form.setFieldsValue(recordDataToForm(emptyRecordData(type)));
+          }
+          if (changed.autoTTL !== undefined) {
+            form.setFieldsValue({
+              ttl: Boolean(changed.autoTTL) ? 0 : suggestedTTL
+            });
           }
         }}
       >
@@ -128,7 +153,13 @@ const RecordFormModal: React.FC<Props> = ({
         </Form.Item>
         {capabilities.supportsRecordLine && (
           <Form.Item label='线路' field='line' rules={[{ required: true }]}>
-            <Select options={['默认']} />
+            <Select
+              allowCreate
+              options={(capabilities.recordLines ?? ['默认']).map((line) => ({
+                label: line,
+                value: line
+              }))}
+            />
           </Form.Item>
         )}
         {fields.map((field) => (
@@ -145,15 +176,22 @@ const RecordFormModal: React.FC<Props> = ({
             )}
           </Form.Item>
         ))}
-        <Form.Item label='TTL' field='ttl' rules={[{ required: true }]}>
-          <InputNumber
-            precision={0}
-            hideControl
-            min={ttlRange?.min}
-            max={ttlRange?.max}
-          />
-        </Form.Item>
-        {capabilities.canToggleProxied && PROXIABLE_TYPES.has(recordType) && (
+        {allowAutoTTL && (
+          <Form.Item label='自动 TTL' field='autoTTL' triggerPropName='checked'>
+            <Switch />
+          </Form.Item>
+        )}
+        {!autoTTL && (
+          <Form.Item label='TTL' field='ttl' rules={[{ required: true }]}>
+            <InputNumber
+              precision={0}
+              hideControl
+              min={ttlMin}
+              max={ttlMax}
+            />
+          </Form.Item>
+        )}
+        {capabilities.canToggleProxied && proxiableTypes.includes(recordType) && (
           <Form.Item label='CDN 代理' field='proxied' triggerPropName='checked'>
             <Switch />
           </Form.Item>

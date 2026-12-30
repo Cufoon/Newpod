@@ -59,7 +59,11 @@ const LoginPage: React.FC = () => {
     const provider = createProviderForAccount(newAccount);
     const res = await provider.listZones();
     if (!res.ok) {
-      msl.error(`连接失败: ${res.error.message}`);
+      msl.error(
+        res.error.kind === 'auth'
+          ? `凭证验证失败: ${res.error.message}`
+          : `连接失败: ${res.error.message}`
+      );
       return;
     }
 
