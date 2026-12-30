@@ -1,27 +1,16 @@
 import React, { useMemo } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { ZoneStatus } from '$dns/types';
+import { normalizeZoneStatus } from '$utils/zone-status';
 import styles from './index.module.scss';
 
 interface Props {
   status: ZoneStatus | boolean | undefined;
 }
 
-const normalize = (status: Props['status']): ZoneStatus => {
-  if (typeof status === 'boolean') return status ? 'active' : 'paused';
-  if (!status) return 'unknown';
-  const lower = status.toLowerCase();
-  if (lower === 'enable' || lower === 'enabled') return 'active';
-  if (lower === 'pause' || lower === 'paused' || lower === 'disable' || lower === 'disabled') {
-    return 'paused';
-  }
-  if (lower === 'pending') return 'pending';
-  return 'unknown';
-};
-
 const Index: React.FC<Props> = ({ status }) => {
   const result = useMemo<[string, React.JSX.Element, string]>(() => {
-    switch (normalize(status)) {
+    switch (normalizeZoneStatus(status)) {
       case 'active':
         return [
           'hsl(120, 38%, 60%)',
