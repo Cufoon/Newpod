@@ -13,6 +13,8 @@
  *
  * 可选环境变量：
  *   VERCEL_TEAM_ID   团队 ID（token 为项目级/团队级时可不填）
+ *   HTTPS_PROXY      如需经代理访问 api.vercel.com，设置 http(s)/socks5 代理地址；
+ *                    密码含 @ 等特殊字符时可直接写原始值，脚本会自动 URL 编码
  *   DIST_DIR         构建产物目录，默认 ./dist
  *   DRY_RUN=1        只拉取、替换并生成待部署目录，不执行 vercel deploy
  */
@@ -22,7 +24,9 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -48,9 +52,58 @@ function fail(message) {
   process.exit(1);
 }
 
+const rawProxy =
+  process.env.HTTPS_PROXY || process.env.HTTP_PROXY || process.env.https_proxy || process.env.http_proxy;
+const proxyUrl = rawProxy ? new URL(rawProxy).toString() : '';
+
+async function parseJson(text) {
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return { raw: text.slice(0, 300) };
+  }
+}
+
+function apiViaCurl(url) {
+  const tmp = mkdtempSync(join(tmpdir(), 'newpod-api-'));
+  try {
+    const outFile = join(tmp, 'body');
+    const status = execFileSync(
+      'curl',
+      [
+        '-sS',
+        '-m',
+        '60',
+        ...(proxyUrl ? ['-x', proxyUrl] : []),
+        '-H',
+        `Authorization: Bearer ${token}`,
+        '-H',
+        'Accept: application/json',
+        '-o',
+        outFile,
+        '-w',
+        '%{http_code}',
+        url.toString()
+      ],
+      { encoding: 'utf8' }
+    ).trim();
+    const body = parseJson(readFileSync(outFile, 'utf8'));
+    const code = Number(status);
+    if (!code || code >= 400) {
+      throw new Error(
+        `${url.pathname} -> HTTP ${status}: ${body?.error?.message || JSON.stringify(body)}`
+      );
+    }
+    return body;
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 async function api(path) {
   const url = new URL(API + path);
   if (teamId) url.searchParams.set('teamId', teamId);
+  if (proxyUrl) return apiViaCurl(url);
   const res = await fetch(url, {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -58,12 +111,7 @@ async function api(path) {
     }
   });
   const text = await res.text();
-  let body;
-  try {
-    body = text ? JSON.parse(text) : {};
-  } catch {
-    body = { raw: text.slice(0, 300) };
-  }
+  const body = await parseJson(text);
   if (!res.ok) {
     throw new Error(
       `${path} -> HTTP ${res.status}: ${body?.error?.message || JSON.stringify(body)}`
@@ -199,10 +247,15 @@ async function main() {
   const args = hasLocalCli
     ? ['deploy', '--prod', '--yes']
     : ['--yes', 'vercel', 'deploy', '--prod', '--yes'];
+  const deployEnv = { ...process.env, VERCEL_TOKEN: token };
+  if (proxyUrl) {
+    deployEnv.HTTPS_PROXY = proxyUrl;
+    deployEnv.HTTP_PROXY = proxyUrl;
+  }
   execFileSync(cmd, args, {
     cwd: restoreDir,
     stdio: 'inherit',
-    env: { ...process.env, VERCEL_TOKEN: token }
+    env: deployEnv
   });
   console.log('[完成] 新生产部署已创建。');
 }
