@@ -1,8 +1,10 @@
 import styles from './info-line.module.scss';
 
+import type { ReactNode } from 'react';
+
 interface Props {
-  title: any;
-  content: any;
+  title: ReactNode;
+  content: ReactNode;
 }
 
 const Index: React.FC<Props> = ({ title, content }) => {

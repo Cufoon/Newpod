@@ -1,74 +1,65 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidV4 } from 'uuid';
-import { Button, Form, Input, Radio } from '@arco-design/web-react';
+import { Button, Form, Input, Radio, Typography } from '@arco-design/web-react';
 import { IconLock, IconTag, IconUser } from '@arco-design/web-react/icon';
 import Footer from '$components/footer';
 import {
   addAccount,
+  createProviderForAccount,
   getCurrentAccount,
   setCurrentAccountWithoutStore,
-  getDNSProvider,
-  type ProviderType,
   type Account
-} from '$service/account';
+} from '$dns/account';
+import { listProviderDescriptors } from '$dns/registry';
+import type { CredentialValues } from '$dns/provider';
 import { createMessageLoading, GlobalMessage } from '$utils/message';
 import { delay, getRandomStr } from '$utils/util';
 import styles from './index.module.scss';
 
+const descriptors = listProviderDescriptors();
+
 interface UserFormData {
   userMark: string;
-  secretId: string;
-  secretKey: string;
-  apiToken: string;
-  cloudflareAccountId: string;
-  provider: ProviderType;
+  [key: string]: string;
 }
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const [form] = Form.useForm<UserFormData>();
-  const [provider, setProvider] = useState<ProviderType>('dnspod');
+  const [providerId, setProviderId] = useState<string>(descriptors[0]?.id ?? '');
 
-  const handleProviderChange = (value: ProviderType) => {
-    setProvider(value);
-    form.setFieldValue('provider', value);
+  const descriptor =
+    descriptors.find((item) => item.id === providerId) ?? descriptors[0];
+
+  const handleProviderChange = (value: string) => {
+    setProviderId(value);
+    form.resetFields();
   };
 
   const onFinish = async (values: UserFormData) => {
+    if (!descriptor) return;
     const msl = createMessageLoading();
     msl.loading('检测中');
 
-    let newAccount: Account;
-    if (values.provider === 'cloudflare') {
-      newAccount = {
-        mark: values.userMark || getRandomStr(5),
-        id: values.apiToken,
-        key: values.apiToken,
-        localId: uuidV4(),
-        provider: 'cloudflare',
-        accountId: values.cloudflareAccountId || undefined
-      };
-    } else {
-      newAccount = {
-        mark: values.userMark || getRandomStr(5),
-        id: values.secretId,
-        key: values.secretKey,
-        localId: uuidV4(),
-        provider: 'dnspod'
-      };
+    const credentials: CredentialValues = {};
+    for (const field of descriptor.credentialFields) {
+      credentials[field.key] = String(values[field.key] ?? '').trim();
     }
 
-    setCurrentAccountWithoutStore(newAccount);
-    const provider = getDNSProvider(newAccount);
-    const [_, success] = await provider.getDomainList();
+    const newAccount: Account = {
+      localId: uuidV4(),
+      providerId: descriptor.id,
+      label: values.userMark || getRandomStr(5),
+      credentials,
+      createdAt: new Date().toISOString()
+    };
 
-    if (!success) {
-      if (values.provider === 'cloudflare') {
-        msl.error('你的Token似乎不正确!');
-      } else {
-        msl.error('你的SecretId或SecretKey似乎不正确!');
-      }
+    setCurrentAccountWithoutStore(newAccount);
+    const provider = createProviderForAccount(newAccount);
+    const res = await provider.listZones();
+    if (!res.ok) {
+      msl.error(`连接失败: ${res.error.message}`);
       return;
     }
 
@@ -98,11 +89,9 @@ const LoginPage: React.FC = () => {
       <div className={styles.content}>
         <div className={styles.titleLine}>
           <div className={styles.icon} />
-          <div className={styles.title}>Newpod</div>
+          <div className={styles.title}>DNS Panel</div>
         </div>
-        <div className={styles.titleHint}>
-          红豆生南国，春来发几枝。愿君多采撷，此物最相思。
-        </div>
+        <div className={styles.titleHint}>统一管理你的多供应商域名解析</div>
         <Form
           form={form}
           className={styles.form}
@@ -119,69 +108,52 @@ const LoginPage: React.FC = () => {
           </Form.Item>
           <Form.Item
             field='provider'
-            initialValue='dnspod'
+            initialValue={providerId}
             className={styles.formItem}
           >
             <Radio.Group
               className={styles.formInput}
-              onChange={(value) => handleProviderChange(value as ProviderType)}
+              onChange={(value) => handleProviderChange(String(value))}
             >
-              <Radio value='dnspod'>DNSPod</Radio>
-              <Radio value='cloudflare'>Cloudflare</Radio>
+              {descriptors.map((item) => (
+                <Radio key={item.id} value={item.id}>
+                  {item.name}
+                </Radio>
+              ))}
             </Radio.Group>
           </Form.Item>
-          {provider === 'dnspod' ? (
-            <>
-              <Form.Item
-                field='secretId'
-                rules={[{ required: true, message: '请输入你的SecretId!' }]}
-                className={styles.formItem}
-              >
-                <Input
-                  prefix={<IconUser />}
-                  autoComplete='username'
-                  className={styles.formInput}
-                  placeholder='SecretId'
-                />
-              </Form.Item>
-              <Form.Item
-                field='secretKey'
-                rules={[{ required: true, message: '请输入你的SecretKey!' }]}
-                className={styles.formItem}
-              >
-                <Input
-                  prefix={<IconLock />}
-                  className={styles.formInput}
-                  autoComplete='password'
-                  type='password'
-                  placeholder='SecretKey'
-                />
-              </Form.Item>
-            </>
-          ) : (
-            <>
-              <Form.Item
-                field='apiToken'
-                rules={[{ required: true, message: '请输入你的API Token!' }]}
-                className={styles.formItem}
-              >
-                <Input
-                  prefix={<IconUser />}
-                  className={styles.formInput}
-                  placeholder='API Token'
-                />
-              </Form.Item>
-              <Form.Item
-                field='cloudflareAccountId'
-                className={styles.formItem}
-              >
-                <Input
-                  className={styles.formInput}
-                  placeholder='Account ID (可选)'
-                />
-              </Form.Item>
-            </>
+          {descriptor && (
+            <div className={styles.formItem}>
+              <Typography.Text type='secondary'>
+                {descriptor.description}
+              </Typography.Text>
+            </div>
           )}
+          {descriptor?.credentialFields.map((field) => (
+            <Form.Item
+              key={field.key}
+              field={field.key}
+              rules={
+                field.required
+                  ? [{ required: true, message: `请输入${field.label}!` }]
+                  : undefined
+              }
+              className={styles.formItem}
+              extra={field.help}
+            >
+              <Input
+                prefix={
+                  field.inputType === 'password' ? <IconLock /> : <IconUser />
+                }
+                autoComplete={
+                  field.inputType === 'password' ? 'off' : 'username'
+                }
+                className={styles.formInput}
+                type={field.inputType === 'password' ? 'password' : 'text'}
+                placeholder={field.placeholder || field.label}
+              />
+            </Form.Item>
+          ))}
           <Form.Item className={styles.formItem}>
             <Button
               type='primary'

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Image, List } from '@arco-design/web-react';
-import { getCurrentAccount, getDNSProvider } from '$service/account';
-import type { DomainInfo } from '$service/dns-provider';
+import { getCurrentAccount, getCurrentProvider } from '$dns/account';
+import { getProviderDescriptor } from '$dns/registry';
+import type { DNSZone } from '$dns/types';
 import { createMessageLoading } from '$utils/message';
 import Status from '$components/status';
 import InfoLine from './info-line';
@@ -10,36 +11,34 @@ import styles from './index.module.scss';
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
-  const [domainList, setDomainList] = useState<DomainInfo[]>([]);
-  const [providerType, setProviderType] = useState<'dnspod' | 'cloudflare'>('dnspod');
-
-  const getDomainList = async () => {
-    const msl = createMessageLoading();
-    msl.loading('加载账户下域名...');
-    const account = await getCurrentAccount();
-    if (!account) {
-      msl.error('请先登录');
-      return;
-    }
-
-    const provider = getDNSProvider(account);
-    const [list, success] = await provider.getDomainList();
-    if (!success) {
-      msl.error('加载失败');
-      return;
-    }
-    setDomainList(list);
-    setProviderType(account.provider);
-    msl.hide();
-  };
+  const [zoneList, setZoneList] = useState<DNSZone[]>([]);
+  const [providerName, setProviderName] = useState('');
 
   useEffect(() => {
-    getDomainList();
+    let living = true;
+    (async () => {
+      const msl = createMessageLoading();
+      msl.loading('加载账户下域名...');
+      const account = await getCurrentAccount();
+      const provider = await getCurrentProvider();
+      if (!account || !provider) {
+        msl.error('请先登录');
+        return;
+      }
+      const res = await provider.listZones();
+      if (!living) return;
+      if (!res.ok) {
+        msl.error(`加载失败: ${res.error.message}`);
+        return;
+      }
+      setZoneList(res.data);
+      setProviderName(getProviderDescriptor(account.providerId)?.name ?? provider.name);
+      msl.hide();
+    })();
+    return () => {
+      living = false;
+    };
   }, []);
-
-  useEffect(() => {
-    console.log('domainList', domainList);
-  }, [domainList]);
 
   return (
     <div className={styles.homeContainer}>
@@ -47,7 +46,7 @@ const HomePage: React.FC = () => {
         className={styles.homeList}
         throttleDelay={300}
         size='large'
-        dataSource={domainList}
+        dataSource={zoneList}
         grid={{
           justify: 'center',
           align: 'center',
@@ -58,49 +57,43 @@ const HomePage: React.FC = () => {
           xl: 6,
           xxl: 4
         }}
-        render={(item, index) => {
-          return (
-            <div
-              key={index}
-              className={styles.homeListItem}
-              onClick={() => {
-                if (providerType === 'cloudflare') {
-                  navigate(`/manage/${item.name}/cloudflare/record`);
-                } else {
-                  navigate(`/manage/${item.name}/record`);
-                }
-              }}
-            >
-              <div className={styles.homeListItemContent}>
-                <div className={styles.homeDomainNameLine}>
-                  <div className={styles.homeDomainName}>{item.name}</div>
-                  <Image
-                    className={styles.homeDomainLogo}
-                    width={32}
-                    height={32}
-                    src={`https://${item.name}/favicon.ico`}
-                    error={
-                      <img
-                        style={{ background: '#000', borderRadius: '100%' }}
-                        width={32}
-                        height={32}
-                        src='/favicon-32x32.png'
-                        alt='favicon'
-                      />
-                    }
-                  />
-                </div>
-                <InfoLine title={'Punycode'} content={item.punycode || item.name} />
-                <InfoLine title={'供应商'} content={providerType === 'cloudflare' ? 'Cloudflare' : 'DNSPod'} />
-                <InfoLine title={'备注'} content={item.remark || '你没有留备注'} />
-                <InfoLine title={'创建时间'} content={item.createdOn || '-'} />
-                <div className={styles.homeDomainStatusLine}>
-                  <Status status={item.status || 'enabled'} />
-                </div>
+        render={(item) => (
+          <div
+            key={item.id}
+            className={styles.homeListItem}
+            onClick={() =>
+              navigate(`/manage/${encodeURIComponent(item.id)}/record`)
+            }
+          >
+            <div className={styles.homeListItemContent}>
+              <div className={styles.homeDomainNameLine}>
+                <div className={styles.homeDomainName}>{item.name}</div>
+                <Image
+                  className={styles.homeDomainLogo}
+                  width={32}
+                  height={32}
+                  src={`https://${item.name}/favicon.ico`}
+                  error={
+                    <img
+                      style={{ background: '#000', borderRadius: '100%' }}
+                      width={32}
+                      height={32}
+                      src='/favicon-32x32.png'
+                      alt='favicon'
+                    />
+                  }
+                />
+              </div>
+              <InfoLine title={'域名'} content={item.name} />
+              <InfoLine title={'供应商'} content={providerName} />
+              <InfoLine title={'备注'} content={item.remark || '你没有留备注'} />
+              <InfoLine title={'创建时间'} content={item.createdAt || '-'} />
+              <div className={styles.homeDomainStatusLine}>
+                <Status status={item.status} />
               </div>
             </div>
-          );
-        }}
+          </div>
+        )}
       />
     </div>
   );

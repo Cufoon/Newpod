@@ -1,6 +1,9 @@
+import { createRequire } from 'module';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import { vitePluginForArco } from '@arco-plugins/vite-react';
+
+const require = createRequire(import.meta.url);
 
 function createProxyAgent(proxyUrl: string | URL) {
   const urlObj = new URL(proxyUrl);
@@ -26,6 +29,7 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': '/src',
         $assets: '/src/assets',
+        $dns: '/src/dns',
         $components: '/src/components',
         $hooks: '/src/hooks',
         $pages: '/src/pages',
@@ -85,7 +89,7 @@ export default defineConfig(({ mode }) => {
           secure: false,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/cloudflare-api/, ''),
-          configure: (proxy: any) => {
+          configure: (proxy: { agent?: unknown }) => {
             if (useProxy && proxyUrl) {
               console.log(`[Proxy] 使用代理: ${proxyUrl}`);
               proxy.agent = createProxyAgent(proxyUrl);

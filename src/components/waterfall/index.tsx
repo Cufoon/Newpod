@@ -16,8 +16,12 @@ function WaterFall<T>({
   unknown,
   string | JSXElementConstructor<unknown>
 > | null {
-  const [screenWidth, setScreenWidth] = useState(0);
-  const resizeDebounceRef = useRef<NodeJS.Timeout | undefined>(undefined);
+  const [screenWidth, setScreenWidth] = useState(() =>
+    typeof window === 'undefined' ? 0 : window.innerWidth
+  );
+  const resizeDebounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  );
 
   const column = useMemo(() => {
     if (screenWidth < 678) {
@@ -43,7 +47,7 @@ function WaterFall<T>({
 
   const onScreenResize = (e: UIEvent) => {
     if (e.target !== null) {
-      resizeDebounceRef.current && clearTimeout(resizeDebounceRef.current);
+      if (resizeDebounceRef.current) clearTimeout(resizeDebounceRef.current);
       const target = e.target as Window;
       const w = target.innerWidth;
       resizeDebounceRef.current = setTimeout(() => {
@@ -53,9 +57,11 @@ function WaterFall<T>({
   };
 
   useEffect(() => {
-    const w = window.innerWidth;
-    setScreenWidth(w);
     window.addEventListener<'resize'>('resize', onScreenResize);
+    return () => {
+      window.removeEventListener('resize', onScreenResize);
+      if (resizeDebounceRef.current) clearTimeout(resizeDebounceRef.current);
+    };
   }, []);
 
   const dataFormatted = useMemo(() => {

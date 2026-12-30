@@ -10,11 +10,13 @@ import {
   faSquareCheck,
   faScaleBalanced,
   faTrophy,
-  faSpinner
+  faSpinner,
+  faShield,
+  faShieldHalved,
+  faPlug
 } from '@fortawesome/free-solid-svg-icons';
 import { faSquare } from '@fortawesome/free-regular-svg-icons';
 import Routes from './route';
-import GlobalStateComponent from './store/provider';
 import './root.scss';
 
 library.add(
@@ -27,7 +29,10 @@ library.add(
   faSquare,
   faScaleBalanced,
   faTrophy,
-  faSpinner
+  faSpinner,
+  faShield,
+  faShieldHalved,
+  faPlug
 );
 
 const globalMessageContainer =
@@ -43,26 +48,24 @@ const container = document.getElementById('app');
 if (container) {
   const root = createRoot(container);
   root.render(
-    <GlobalStateComponent>
-      <ConfigProvider
-        autoInsertSpaceInButton
-        componentConfig={{
-          Modal: {
-            closable: false
-          },
-          Pagination: {
-            hideOnSinglePage: true
-          },
-          'List.Item': {
-            style: {
-              borderRadius: '12px',
-              overflow: 'hidden'
-            }
+    <ConfigProvider
+      autoInsertSpaceInButton
+      componentConfig={{
+        Modal: {
+          closable: false
+        },
+        Pagination: {
+          hideOnSinglePage: true
+        },
+        'List.Item': {
+          style: {
+            borderRadius: '12px',
+            overflow: 'hidden'
           }
-        }}
-      >
-        <Routes />
-      </ConfigProvider>
-    </GlobalStateComponent>
+        }
+      }}
+    >
+      <Routes />
+    </ConfigProvider>
   );
 }

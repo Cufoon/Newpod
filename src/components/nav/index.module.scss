@@ -40,6 +40,16 @@ $border-radius-size: 12px;
       }
     }
 
+    &-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    &-accounts {
+      width: 220px;
+    }
+
     &-setting {
       display: flex;
       align-items: center;

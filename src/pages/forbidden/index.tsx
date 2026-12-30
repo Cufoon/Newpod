@@ -9,7 +9,7 @@ const ForbiddenPage: React.FC = () => {
     setTimeout(() => {
       navigate('/');
     }, 2000);
-  }, []);
+  }, [navigate]);
 
   return (
     <div className={styles.outer}>

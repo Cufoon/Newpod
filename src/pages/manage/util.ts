@@ -1,188 +1,114 @@
-import { Dnspod } from '$service/dnspod';
+import { relativeRecordName } from '$dns/record-data';
+import type { DNSRecord } from '$dns/types';
 
-const commonSorterType = (
-  a: Dnspod.RecordListItem,
-  b: Dnspod.RecordListItem
-) => {
-  const aType = a.Type ?? '';
-  const bType = b.Type ?? '';
-  if (aType === 'NS') {
-    if (bType === 'NS') return commonSorterRest(a, b);
-    return -1;
-  }
-  if (bType === 'NS') return 1;
-  if (aType === 'A') {
-    if (bType === 'A') return commonSorterRest(a, b);
-    return -1;
-  }
-  if (bType === 'A') return 1;
-  if (aType === 'AAAA') {
-    if (bType === 'AAAA') return commonSorterRest(a, b);
-    return -1;
-  }
-  if (bType === 'AAAA') return 1;
-  if (aType === 'HTTPS') {
-    if (bType === 'HTTPS') return commonSorterRest(a, b);
-    return -1;
-  }
-  if (bType === 'HTTPS') return 1;
-  if (aType < bType) return -1;
-  if (aType > bType) return 1;
-  return commonSorterRest(a, b);
+export const MAIL_GROUP = 'cufoon_newpod_mail_service';
+export const CERT_GROUP = 'cufoon_newpod_cert_service';
+
+const TYPE_ORDER = ['NS', 'A', 'AAAA', 'HTTPS', 'SVCB', 'MX', 'CNAME', 'TXT', 'CAA', 'SRV'];
+
+const commonSorterType = (a: DNSRecord, b: DNSRecord): number => {
+  const ai = TYPE_ORDER.indexOf(a.type);
+  const bi = TYPE_ORDER.indexOf(b.type);
+  const aOrder = ai === -1 ? 100 : ai;
+  const bOrder = bi === -1 ? 100 : bi;
+  if (aOrder !== bOrder) return aOrder - bOrder;
+  const aValue = a.data.kind === 'single' ? a.data.value : JSON.stringify(a.data);
+  const bValue = b.data.kind === 'single' ? b.data.value : JSON.stringify(b.data);
+  return aValue.localeCompare(bValue);
 };
 
-const commonSorterRest = (
-  a: Dnspod.RecordListItem,
-  b: Dnspod.RecordListItem
-) => {
-  const aWeight = a.Weight ?? 0;
-  const bWeight = b.Weight ?? 0;
-  if (aWeight < bWeight) return -1;
-  if (aWeight > bWeight) return 1;
-  const aValue = a.Value ?? '';
-  const bValue = b.Value ?? '';
-  if (aValue < bValue) return -1;
-  if (aValue > bValue) return 1;
-  return 0;
-};
-
-export const recordListSorter = (
-  a: Dnspod.RecordListItem,
-  b: Dnspod.RecordListItem
-) => {
-  const aStatus = a.Status ?? '';
-  const bStatus = b.Status ?? '';
-  if (aStatus === 'DISABLE') {
-    if (bStatus === 'DISABLE') return commonSorterType(a, b);
-    return 1;
-  }
-  if (bStatus === 'DISABLE') return -1;
-  const aName = a.Name ?? '';
-  const bName = b.Name ?? '';
-  if (aName === '@') {
-    if (bName === '@') return commonSorterType(a, b);
-    return -1;
-  }
-  if (bName === '@') return 1;
-  if (aName === 'www') {
-    if (bName === 'www') return commonSorterType(a, b);
-    return -1;
-  }
-  if (bName === 'www') return 1;
-  if (aName < bName) return -1;
-  if (aName > bName) return 1;
+export const recordListSorter = (a: DNSRecord, b: DNSRecord): number => {
+  if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+  const aLabel = relativeRecordName(a.name, a.zoneId);
+  const bLabel = relativeRecordName(b.name, b.zoneId);
+  const priority = (label: string) =>
+    label === '@' ? 0 : label === 'www' ? 1 : 2;
+  const pa = priority(aLabel);
+  const pb = priority(bLabel);
+  if (pa !== pb) return pa - pb;
+  if (pa === 2 && aLabel !== bLabel) return aLabel.localeCompare(bLabel);
   return commonSorterType(a, b);
 };
 
-const exceptedDomains: { [index: string]: boolean } = {
-  _domainkey: true,
-  ['_acme-challenge']: true,
-  ['cufoon-newpod-mail-service']: true,
-  ['cufoon-newpod-cert-application']: true
-};
+const exceptedDomains = new Set([
+  '_domainkey',
+  '_acme-challenge',
+  'cufoon-newpod-mail-service',
+  'cufoon-newpod-cert-application'
+]);
 
-export const isExceptedSubDomain = (a: string): boolean => {
-  if (a[0] === '_') {
-    return true;
-  }
-  return exceptedDomains[a.toLocaleLowerCase()] === true;
-};
+export const isExceptedSubDomain = (label: string): boolean =>
+  label.startsWith('_') || exceptedDomains.has(label.toLowerCase());
 
-export const notExceptedSubDomain = (a: string): boolean =>
-  !isExceptedSubDomain(a);
+export const notExceptedSubDomain = (label: string): boolean =>
+  !isExceptedSubDomain(label);
 
-export const isEmailRecord = (name: string, type: string, value: string) => {
+export const isEmailRecord = (record: DNSRecord): boolean => {
+  const value = record.data.kind === 'single' ? record.data.value : '';
   return (
-    type.toLocaleLowerCase() === 'mx' ||
-    name.indexOf('_domainkey') > -1 ||
-    name.startsWith('feishu') ||
+    record.type === 'MX' ||
+    record.name.toLowerCase().includes('_domainkey') ||
+    record.name.toLowerCase().startsWith('feishu') ||
     value.startsWith('v=spf1')
   );
 };
 
-export class KeepOrderSet<T> {
-  arr: T[];
-  updateListener: ((...all: any[]) => any)[];
+/** 取相对主机记录的第一段，作为子域名分组标签 */
+export const firstLabelOfRecord = (
+  record: DNSRecord,
+  zoneName: string
+): string => {
+  const relative = relativeRecordName(record.name, zoneName);
+  if (relative === '@') return '@';
+  return relative.split('.')[0] || '@';
+};
 
-  constructor(listeners: ((...all: any[]) => any)[]) {
-    this.arr = [];
-    this.updateListener = [...listeners];
+export const filterRecordsBySubDomain = (
+  records: DNSRecord[],
+  zoneName: string,
+  subDomain: string
+): DNSRecord[] => {
+  if (subDomain === '') return records;
+  if (subDomain === MAIL_GROUP) return records.filter(isEmailRecord);
+  if (subDomain === CERT_GROUP) {
+    return records.filter((record) =>
+      record.name.toLowerCase().startsWith('_acme-challenge')
+    );
   }
+  return records.filter((record) => {
+    const label = firstLabelOfRecord(record, zoneName);
+    return (
+      label === subDomain &&
+      notExceptedSubDomain(label) &&
+      !isEmailRecord(record)
+    );
+  });
+};
 
-  onUpdate() {
-    this.updateListener.forEach((item) => {
-      item();
-    });
-  }
-
-  exist(v: T): boolean {
-    if (this.arr.length === 0) {
-      return false;
-    }
-    let start = 0;
-    let end = this.arr.length - 1;
-    let middle = Math.floor((start + end) / 2);
-    while (start <= end) {
-      if (v === (this.arr[middle] as T)) {
-        return true;
-      } else if (v > (this.arr[middle] as T)) {
-        start = middle + 1;
-      } else {
-        end = middle - 1;
-      }
-      middle = Math.floor((start + end) / 2);
-    }
-    return false;
-  }
-
-  insert(v: T): void {
-    if (this.arr.length === 0) {
-      this.arr.push(v);
-      this.onUpdate();
-      console.log('insert', v, this.arr);
-      return;
-    }
-    let start = 0;
-    let end = this.arr.length - 1;
-    let middle = Math.floor((start + end) / 2);
-    while (start <= end) {
-      if (v === (this.arr[middle] as T)) {
-        return;
-      } else if (v > (this.arr[middle] as T)) {
-        start = middle + 1;
-      } else {
-        end = middle - 1;
-      }
-      middle = Math.floor((start + end) / 2);
-    }
-    this.arr.splice(start, 0, v);
-    this.onUpdate();
-    console.log('insert', v, this.arr);
-  }
-
-  delete(v: T) {
-    if (this.arr.length === 0) {
-      return;
-    }
-    let start = 0;
-    let end = this.arr.length - 1;
-    let middle = Math.floor((start + end) / 2);
-    while (start <= middle) {
-      if (v === (this.arr[middle] as T)) {
-        this.arr.splice(middle, 1);
-        this.onUpdate();
-        console.log('delete', v, this.arr);
-        return;
-      } else if (v > (this.arr[middle] as T)) {
-        start = middle + 1;
-      } else {
-        end = middle - 1;
-      }
-      middle = Math.floor((start + end) / 2);
+export const buildSubDomainOptions = (
+  records: DNSRecord[],
+  zoneName: string
+): { label: string; value: string; disabled?: boolean }[] => {
+  const result: { label: string; value: string; disabled?: boolean }[] = [
+    { label: '全部', value: '' },
+    { label: '主域名', value: '@' },
+    { label: '邮箱', value: MAIL_GROUP },
+    { label: '证书', value: CERT_GROUP }
+  ];
+  const seen = new Set<string>(['', '@']);
+  for (const record of records) {
+    const label = firstLabelOfRecord(record, zoneName);
+    if (notExceptedSubDomain(label) && !seen.has(label)) {
+      seen.add(label);
+      result.push({ label, value: label });
     }
   }
-
-  getArr() {
-    return this.arr;
+  const wwwIdx = result.findIndex((item) => item.value === 'www');
+  if (wwwIdx > 2) {
+    [result[2], result[wwwIdx]] = [result[wwwIdx], result[2]];
   }
-}
+  return [
+    ...result.slice(0, 4),
+    ...result.slice(4).sort((a, b) => a.value.localeCompare(b.value))
+  ];
+};

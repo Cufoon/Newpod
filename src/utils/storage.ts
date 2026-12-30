@@ -4,7 +4,7 @@ enum KEY {
   ACCOUNT = 'DnspodAccount'
 }
 
-type AnyRecord = Record<KEY, any>;
+type AnyRecord = Record<KEY, unknown>;
 
 interface Storage extends AnyRecord {
   [KEY.ACCOUNT]: string;

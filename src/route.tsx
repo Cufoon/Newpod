@@ -12,44 +12,16 @@ const router = createHashRouter([
     path: '/',
     element: <App />,
     children: [
-      {
-        index: true,
-        element: <HomePage />
-      },
-      {
-        path: 'home',
-        element: <HomePage />
-      },
-      {
-        path: 'forbidden',
-        element: <ForbiddenPage />
-      },
-      {
-        path: 'manage/:domainName/record',
-        element: <ManagePage />
-      },
-      {
-        path: 'manage/:domainName/cloudflare/record',
-        element: <ManagePage />
-      },
-      {
-        path: 'manage/:domainName',
-        element: <ManageRedirect />
-      },
-      {
-        path: 'manage',
-        element: <ManageRedirect />
-      }
+      { index: true, element: <HomePage /> },
+      { path: 'home', element: <HomePage /> },
+      { path: 'forbidden', element: <ForbiddenPage /> },
+      { path: 'manage/:zoneId/record', element: <ManagePage /> },
+      { path: 'manage/:zoneId', element: <ManageRedirect /> },
+      { path: 'manage', element: <ManageRedirect /> }
     ]
   },
-  {
-    path: 'setting',
-    element: <LoginPage />
-  },
-  {
-    path: '*',
-    element: <ForbiddenPage />
-  }
+  { path: 'setting', element: <LoginPage /> },
+  { path: '*', element: <ForbiddenPage /> }
 ]);
 
 const RouteList: React.FC = () => <RouterProvider router={router} />;

@@ -1,947 +1,408 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import {
-  Button,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Radio,
-  Select,
-  Form
-} from '@arco-design/web-react';
-import useCheckBeforeRender from '$hooks/useCheckBeforeRender';
-import { type Dnspod, DnspodAPI } from '$service/dnspod';
-import { getCurrentAccount, getDNSProvider } from '$service/account';
-import type { DNSProvider, DNSRecord } from '$service/dns-provider';
-import { recordToUI } from '$service/cloudflare-service';
-import { createMessageLoading, GlobalMessage } from '$utils/message';
-import styles from './index.module.scss';
-import { getDottedRoot } from '$utils/util';
-import RecordLine from '$pages/manage/record';
-import WaterFall from '$components/waterfall';
-import {
-  isEmailRecord,
-  notExceptedSubDomain,
-  recordListSorter
-} from '$pages/manage/util';
+import { Button, Radio } from '@arco-design/web-react';
 import { IconLoading, IconRefresh } from '@arco-design/web-react/icon';
-import useKeepOrderSet from '$hooks/useKeepOrderSet';
 import cx from 'classnames';
 import ButtonMine from '$components/button';
-
-interface FormData {
-  subDomain: string;
-  recordType: string;
-  line: string;
-
-  recordValue: string;
-  recordMX: number;
-  recordWeight?: number;
-  recordPort?: number;
-  recordTTL: number;
-}
-
-// _ is not permit in domain, so this is safe to use.
-const CUFOON_NEWPOD_MAIL_SERVICE = 'cufoon_newpod_mail_service';
-const CUFOON_NEWPOD_CERT_SERVICE = 'cufoon_newpod_cert_service';
+import WaterFall from '$components/waterfall';
+import { getCurrentProvider } from '$dns/account';
+import type { DNSProvider } from '$dns/provider';
+import type { CreateRecordInput, DNSRecord } from '$dns/types';
+import { GlobalMessage } from '$utils/message';
+import useKeepOrderSet from '$hooks/useKeepOrderSet';
+import RecordLine from './record';
+import RecordFormModal from './record-form';
+import {
+  buildSubDomainOptions,
+  filterRecordsBySubDomain,
+  recordListSorter
+} from './util';
+import styles from './index.module.scss';
 
 const ManagePage: React.FC = () => {
   const navigate = useNavigate();
-  const [doCheck, Wrapper] = useCheckBeforeRender();
-  const { domainName } = useParams();
+  const { zoneId: rawZoneId } = useParams();
+  const zoneId = rawZoneId ? decodeURIComponent(rawZoneId) : '';
   const [searchQuery, setSearchQuery] = useSearchParams();
-  const [originRecordList, setOriginRecordList] =
-    useState<Dnspod.RecordListItem[]>();
-  const [subDomain, setSubDomain] = useState(
-    searchQuery.get('subDomain') || ''
-  );
-  const [init, setInit] = useState(false);
-  const [providerType, setProviderType] = useState<'dnspod' | 'cloudflare'>('dnspod');
+  const [subDomain, setSubDomain] = useState(searchQuery.get('subDomain') || '');
   const [provider, setProvider] = useState<DNSProvider | null>(null);
-  const [zoneId, setZoneId] = useState<string>('');
-  const [proxyStatusMap, setProxyStatusMap] = useState<Record<string, string>>({});
+  const [zoneName, setZoneName] = useState(zoneId);
+  const [defaultTTL, setDefaultTTL] = useState<number | undefined>();
+  const [originRecords, setOriginRecords] = useState<DNSRecord[]>([]);
+  const [init, setInit] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const account = await getCurrentAccount();
-      if (!account) return;
-      const p = getDNSProvider(account);
-      setProvider(p);
-      if (providerType === 'cloudflare' && domainName && p.getDomainId) {
-        const [id, success] = await p.getDomainId(domainName);
-        if (success) {
-          setZoneId(id);
-        }
-      }
-    })();
-  }, [domainName, providerType]);
-
-  const recordList = useMemo<Dnspod.RecordListItem[]>(() => {
-    if (subDomain === '') {
-      return originRecordList || [];
-    }
-    let result: Dnspod.RecordListItem[] = [];
-    if (originRecordList !== undefined) {
-      if (subDomain === CUFOON_NEWPOD_MAIL_SERVICE) {
-        for (const recordListItem of originRecordList) {
-          if (
-            isEmailRecord(
-              recordListItem.Name!,
-              recordListItem.Type!,
-              recordListItem.Value!
-            )
-          ) {
-            result = result.concat([recordListItem]);
-          }
-        }
-        return result;
-      }
-      if (subDomain === CUFOON_NEWPOD_CERT_SERVICE) {
-        for (const recordListItem of originRecordList) {
-          const tmp = recordListItem.Name!.split('.');
-          if (tmp.length > 0 && tmp[0] === '_acme-challenge') {
-            result = result.concat([recordListItem]);
-          }
-        }
-        return result;
-      }
-      for (const recordListItem of originRecordList) {
-        const tmp = recordListItem.Name!.split('.');
-        if (tmp.length > 0) {
-          const tmpSubDomain = tmp[tmp.length - 1];
-          if (
-            tmpSubDomain === subDomain &&
-            !isEmailRecord(
-              tmpSubDomain,
-              recordListItem.Type!,
-              recordListItem.Value!
-            ) &&
-            notExceptedSubDomain(tmpSubDomain)
-          ) {
-            result = result.concat([recordListItem]);
-          }
-        }
-      }
-    }
-    return result;
-  }, [originRecordList, subDomain]);
-
-  const subDomainList = useMemo(() => {
-    let nowProcessedSubdomain: string[] = ['', '@'];
-    let result: { label: string; value: string; disabled?: boolean }[] = [
-      { label: '全部', value: '' },
-      { label: '主域名', value: '@' },
-      { label: '邮箱', value: CUFOON_NEWPOD_MAIL_SERVICE },
-      { label: '证书', value: CUFOON_NEWPOD_CERT_SERVICE }
-    ];
-    if (originRecordList === undefined) {
-      return result.concat([
-        { label: '子域名加载中...', value: '.', disabled: true }
-      ]);
-    }
-    if (originRecordList.length > 0) {
-      for (const item of originRecordList) {
-        const root = getDottedRoot(item.Name!);
-        if (
-          notExceptedSubDomain(root) &&
-          nowProcessedSubdomain.indexOf(root) < 0
-        ) {
-          nowProcessedSubdomain = nowProcessedSubdomain.concat([root]);
-          result = result.concat([{ label: root, value: root }]);
-        }
-      }
-      const wwwIdx = result.findIndex((item) => item.value === 'www');
-      if (wwwIdx > 2) {
-        [result[2], result[wwwIdx]] = [result[wwwIdx], result[2]];
-      }
-    }
-    return [
-      ...result.slice(0, 4),
-      ...result.slice(4).sort((a, b) => (a.value > b.value ? 1 : -1))
-    ];
-  }, [originRecordList]);
-
-  useEffect(() => {
-    doCheck(async () => {
-      if (domainName) {
-        const path = window.location.hash;
-        const isCf = path.includes('/cloudflare/record');
-        setProviderType(isCf ? 'cloudflare' : 'dnspod');
-        return true;
-      }
-      navigate('/');
+  const loadRecords = useCallback(async () => {
+    if (!provider || !zoneId) return;
+    const res = await provider.listRecords(zoneId);
+    if (!res.ok) {
+      GlobalMessage.error(`加载失败: ${res.error.message}`);
       return false;
-    });
-  }, [doCheck, domainName, navigate]);
+    }
+    setOriginRecords(res.data.sort(recordListSorter));
+    setInit(true);
+    return true;
+  }, [provider, zoneId]);
 
-  const getRecordList = useCallback(async () => {
-    if (!domainName) return;
-    const msl = createMessageLoading();
-    msl.loading('加载解析记录');
-
-    if (providerType === 'cloudflare' && provider && zoneId) {
-      const [records, success] = await provider.getRecordList(zoneId);
-      if (!success) {
-        msl.error('加载失败');
+  useEffect(() => {
+    let living = true;
+    (async () => {
+      const p = await getCurrentProvider();
+      if (!p) {
+        navigate('/setting', { replace: true });
         return;
       }
-      const tmp: Dnspod.RecordListItem[] = records.map((r: DNSRecord) => recordToUI(r) as Dnspod.RecordListItem & { Weight?: number; Port?: number });
-
-      const proxyMap: Record<string, string> = {};
-      records.forEach((r: DNSRecord) => {
-        const key = String(parseInt(r.id) || 0);
-        proxyMap[key] = r.proxied === true ? 'ENABLE' : 'DISABLE';
-      });
-      setProxyStatusMap(proxyMap);
-      setOriginRecordList(tmp);
-      setInit(true);
-      msl.hide();
-      return;
-    }
-
-    const [d, e] = await DnspodAPI.getRecordListOfDomain(domainName);
-    if (e) {
-      msl.error('加载失败');
-      return;
-    }
-    if (d) {
-      if (d.RecordList) {
-        let tmp: Dnspod.RecordListItem[] = [];
-        for (const recordListItem of d.RecordList) {
-          if (recordListItem.Type === 'NS' && recordListItem.Name === '@') {
-            continue;
-          }
-          tmp = tmp.concat([recordListItem]);
+      setProvider(p);
+      const zoneRes = await p.listZones();
+      if (!living) return;
+      if (zoneRes.ok) {
+        const zone = zoneRes.data.find((item) => item.id === zoneId);
+        if (zone) {
+          setZoneName(zone.name);
+          setDefaultTTL(zone.defaultTTL);
         }
-        setOriginRecordList(tmp.sort(recordListSorter));
-      } else {
-        setOriginRecordList([]);
       }
-      setInit(true);
-      msl.hide();
-      return;
-    }
-    msl.error('加载失败');
-  }, [domainName, providerType, provider, zoneId]);
-
-  const getDomainInfo = useCallback(async () => {
-    if (domainName) {
-      const [d, e] = await DnspodAPI.getDomain({ Domain: domainName });
-      if (e) {
+      const recRes = await p.listRecords(zoneId);
+      if (!living) return;
+      if (!recRes.ok) {
+        GlobalMessage.error(`加载失败: ${recRes.error.message}`);
         return;
       }
-      if (d?.DomainInfo) {
-        setAddModalFormData((prev) => ({
-          ...prev,
-          recordTTL: d.DomainInfo?.TTL || 600
-        }));
-      }
-    }
-  }, [domainName]);
+      setOriginRecords(recRes.data.sort(recordListSorter));
+      setInit(true);
+    })();
+    return () => {
+      living = false;
+    };
+  }, [zoneId, navigate]);
 
-  useEffect(() => {
-    getRecordList();
-  }, [getRecordList]);
+  const recordList = useMemo(
+    () => filterRecordsBySubDomain(originRecords, zoneName, subDomain),
+    [originRecords, zoneName, subDomain]
+  );
 
-  useEffect(() => {
-    getDomainInfo();
-  }, [getDomainInfo]);
+  const subDomainList = useMemo(
+    () => buildSubDomainOptions(originRecords, zoneName),
+    [originRecords, zoneName]
+  );
 
   const [inRefresh, setInRefresh] = useState(false);
-  const timerIdRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRefresh = () => {
-    if (timerIdRef.current !== null) {
-      return;
-    }
+    if (timerRef.current !== null) return;
     setInRefresh(true);
-    timerIdRef.current = setTimeout(async () => {
-      await getRecordList();
-      timerIdRef.current = null;
-      setInRefresh(false);
+    timerRef.current = setTimeout(async () => {
+      try {
+        await loadRecords();
+      } finally {
+        timerRef.current = null;
+        setInRefresh(false);
+      }
     }, 20);
   };
 
   const changeSubdomain = useCallback(
     (value: string) => {
       setSubDomain(value);
-      if (value === '') {
-        setSearchQuery('');
-        return;
-      }
-      setSearchQuery({ subDomain: value });
+      if (value === '') setSearchQuery('');
+      else setSearchQuery({ subDomain: value });
     },
     [setSearchQuery]
   );
 
-  const setRecordStatus = useCallback(
-    async (id: number, status: string) => {
-      if (providerType === 'cloudflare' && provider && zoneId) {
-        const success = await provider.setRecordStatus(zoneId, String(id), status);
-        if (!success) {
-          GlobalMessage.error('状态修改失败');
-          return;
-        }
-        await getRecordList();
-        GlobalMessage.success('状态修改成功');
+  const showError = (res: { ok: false; error: { message: string } }, action: string) =>
+    GlobalMessage.error(`${action}失败: ${res.error.message}`);
+
+  const setRecordEnabled = useCallback(
+    async (id: string, enabled: boolean) => {
+      if (!provider) return;
+      const res = await provider.updateRecord(zoneId, id, { enabled });
+      if (!res.ok) {
+        showError(res, enabled ? '继续解析' : '暂停解析');
         return;
       }
-      if (domainName) {
-        const [d, e] = await DnspodAPI.setRecordStatus({
-          Domain: domainName,
-          RecordId: id,
-          Status: status
-        });
-        if (e) {
-          GlobalMessage.error(e);
-          return;
-        }
-        if (d?.RequestId !== undefined && d?.RequestId !== null) {
-          await getRecordList();
-          GlobalMessage.success('状态修改成功');
-          return;
-        }
-        GlobalMessage.error(d?.Error?.Message ?? '状态修改失败');
-        return;
-      }
-      GlobalMessage.error('domainName为空！');
+      await loadRecords();
+      GlobalMessage.success('状态修改成功');
     },
-    [domainName, providerType, provider, zoneId, getRecordList]
+    [provider, zoneId, loadRecords]
+  );
+
+  const setRecordProxied = useCallback(
+    async (id: string, proxied: boolean) => {
+      if (!provider) return;
+      const res = await provider.updateRecord(zoneId, id, { proxied });
+      if (!res.ok) {
+        showError(res, proxied ? '开启代理' : '关闭代理');
+        return;
+      }
+      await loadRecords();
+      GlobalMessage.success('代理设置成功');
+    },
+    [provider, zoneId, loadRecords]
   );
 
   const deleteRecord = useCallback(
-    async (id: number) => {
-      if (providerType === 'cloudflare' && provider && zoneId) {
-        const success = await provider.deleteRecord(zoneId, String(id));
-        if (!success) {
-          GlobalMessage.error('删除失败');
-          return;
-        }
-        await getRecordList();
-        GlobalMessage.success('删除成功');
+    async (id: string) => {
+      if (!provider) return;
+      const res = await provider.deleteRecord(zoneId, id);
+      if (!res.ok) {
+        showError(res, '删除');
         return;
       }
-      if (domainName) {
-        const [d, e] = await DnspodAPI.deleteRecord({
-          Domain: domainName,
-          RecordId: id
-        });
-        if (e) {
-          GlobalMessage.error(e);
-          return;
-        }
-        if (d?.RequestId !== undefined && d?.RequestId !== null) {
-          await getRecordList();
-          GlobalMessage.success('删除成功');
-          return;
-        }
-        GlobalMessage.error(d?.Error?.Message ?? '删除失败');
-        return;
-      }
-      GlobalMessage.error('domainName为空！');
+      await loadRecords();
+      GlobalMessage.success('删除成功');
     },
-    [domainName, providerType, provider, zoneId, getRecordList]
+    [provider, zoneId, loadRecords]
   );
-
-  const [recordToEdit, setRecordToEdit] = useState<Dnspod.RecordListItem>();
-
-  const modifyRecord = useCallback(async (origin: Dnspod.RecordListItem) => {
-    setRecordToEdit(origin);
-    setModifyModalVisible(true);
-  }, []);
 
   const [
     multiSelectedId,
     isMultiMode,
     { insert: multiAdd, delete: multiDelete, clear: clearMultiSelectedId }
-  ] = useKeepOrderSet<number>();
+  ] = useKeepOrderSet<string>();
 
-  const [multiDeleteRecordLoading, setMultiDeleteRecordLoading] =
-    useState(false);
-  const [
-    multiChangeRecordStateLoadingDisable,
-    setMultiChangeRecordStateLoadingDisable
-  ] = useState(false);
-  const [
-    multiChangeRecordStateLoadingEnable,
-    setMultiChangeRecordStateLoadingEnable
-  ] = useState(false);
+  const [multiLoading, setMultiLoading] = useState<string>('');
 
-  const multiDeleteRecord = async () => {
-    const len = multiSelectedId.length;
-    if (len > 0) {
-      setMultiDeleteRecordLoading(true);
-      for (let i = 0; i < len; i++) {
-        const item = multiSelectedId[i];
-        if (item !== undefined) {
-          await deleteRecord(item);
-        }
+  const runBatch = async (
+    key: string,
+    action: (id: string) => Promise<void>,
+    successText: string
+  ) => {
+    setMultiLoading(key);
+    for (const id of multiSelectedId) {
+      await action(id);
+    }
+    clearMultiSelectedId();
+    setMultiLoading('');
+    await loadRecords();
+    GlobalMessage.success(successText);
+  };
+
+  const [recordToEdit, setRecordToEdit] = useState<DNSRecord | undefined>();
+  const [addModalVisible, setAddModalVisible] = useState(false);
+  const [modifyModalVisible, setModifyModalVisible] = useState(false);
+  const [modalLoading, setModalLoading] = useState(false);
+
+  const onAddSubmit = async (input: CreateRecordInput) => {
+    if (!provider) return;
+    setModalLoading(true);
+    try {
+      const res = await provider.createRecord(zoneId, input);
+      if (!res.ok) {
+        showError(res, '添加');
+        return;
       }
-      clearMultiSelectedId();
-      setMultiDeleteRecordLoading(false);
+      await loadRecords();
+      GlobalMessage.success('添加成功');
+      setAddModalVisible(false);
+    } finally {
+      setModalLoading(false);
     }
   };
 
-  const multiChangeRecordStateDisable = async () => {
-    const len = multiSelectedId.length;
-    if (len > 0) {
-      setMultiChangeRecordStateLoadingDisable(true);
-      for (let i = 0; i < len; i++) {
-        const item = multiSelectedId[i];
-        if (item !== undefined) {
-          await setRecordStatus(item, 'DISABLE');
-        }
+  const onModifySubmit = async (input: CreateRecordInput) => {
+    if (!provider || !recordToEdit) return;
+    setModalLoading(true);
+    try {
+      const res = await provider.updateRecord(zoneId, recordToEdit.id, input);
+      if (!res.ok) {
+        showError(res, '修改');
+        return;
       }
-      clearMultiSelectedId();
-      setMultiChangeRecordStateLoadingDisable(false);
+      await loadRecords();
+      GlobalMessage.success('修改成功');
+      setModifyModalVisible(false);
+    } finally {
+      setModalLoading(false);
     }
   };
-
-  const multiChangeRecordStateEnable = async () => {
-    const len = multiSelectedId.length;
-    if (len > 0) {
-      setMultiChangeRecordStateLoadingEnable(true);
-      for (let i = 0; i < len; i++) {
-        const item = multiSelectedId[i];
-        if (item !== undefined) {
-          await setRecordStatus(item, 'ENABLE');
-        }
-      }
-      clearMultiSelectedId();
-      setMultiChangeRecordStateLoadingEnable(false);
-    }
-  };
-
-  useEffect(() => {
-    console.log('isMultiMode', isMultiMode, multiSelectedId);
-  }, [isMultiMode, multiSelectedId]);
 
   const renderItem = useCallback(
-    (item: Dnspod.RecordListItem) => {
-      return (
-        <div className={styles.listItem} key={item.RecordId}>
-          <RecordLine
-            data={item}
-            proxyStatus={providerType === 'cloudflare' ? proxyStatusMap[String(item.RecordId)] : undefined}
-            isCloudflare={providerType === 'cloudflare'}
-            multiAdd={multiAdd}
-            multiDelete={multiDelete}
-            setRecordStatus={setRecordStatus}
-            deleteRecord={deleteRecord}
-            modifyRecord={modifyRecord}
-          />
-        </div>
-      );
-    },
-    [deleteRecord, modifyRecord, multiAdd, multiDelete, setRecordStatus, providerType, proxyStatusMap]
+    (item: DNSRecord) => (
+      <div className={styles.listItem} key={item.id}>
+        <RecordLine
+          data={item}
+          capabilities={provider?.capabilities ?? {
+            supportedRecordTypes: [],
+            canToggleEnabled: false,
+            canToggleProxied: false,
+            supportsRecordLine: false,
+            supportsZoneRemark: false
+          }}
+          multiAdd={multiAdd}
+          multiDelete={multiDelete}
+          setRecordEnabled={setRecordEnabled}
+          setRecordProxied={setRecordProxied}
+          modifyRecord={(origin) => {
+            setRecordToEdit(origin);
+            setModifyModalVisible(true);
+            return Promise.resolve();
+          }}
+          deleteRecord={deleteRecord}
+        />
+      </div>
+    ),
+    [
+      provider,
+      multiAdd,
+      multiDelete,
+      setRecordEnabled,
+      setRecordProxied,
+      deleteRecord
+    ]
   );
 
   const renderWaterFall = useMemo(
     () => (
-      <WaterFall<Dnspod.RecordListItem>
-        dataSource={recordList}
-        render={renderItem}
-      />
+      <WaterFall<DNSRecord> dataSource={recordList} render={renderItem} />
     ),
     [recordList, renderItem]
   );
 
-  const [addForm] = Form.useForm<FormData>();
-  const [addModalLoading, setAddModalLoading] = useState(false);
-  const [addModalVisible, setAddModalVisible] = useState(false);
-  const [addModalFormData, setAddModalFormData] = useState<FormData>({
-    subDomain,
-    recordType: 'A',
-    line: '默认',
-    recordMX: 10,
-    recordTTL: 600,
-    recordValue: ''
-  });
-
-  const onAddModalOK = async () => {
-    try {
-      const values = await addForm.validate();
-      setAddModalLoading(true);
-      if (domainName === undefined) {
-        setAddModalLoading(false);
-        GlobalMessage.error('DomainName为空！');
-        return;
-      }
-
-      if (providerType === 'cloudflare' && provider && zoneId) {
-        const recordData: Parameters<typeof provider.addRecord>[1] = {
-          name: values.subDomain,
-          type: values.recordType as DNSRecord['type'],
-          value: values.recordValue,
-          ttl: values.recordTTL,
-          priority: values.recordMX,
-          line: values.line
-        };
-        if (values.recordType === 'SRV') {
-          recordData.weight = values.recordWeight;
-          recordData.port = values.recordPort;
-        }
-        const [, success] = await provider.addRecord(zoneId, recordData);
-        if (success) {
-          await getRecordList();
-          GlobalMessage.success('添加成功');
-          setAddModalVisible(false);
-          setAddModalLoading(false);
-          return;
-        }
-        GlobalMessage.error('添加失败');
-        setAddModalLoading(false);
-        return;
-      }
-
-      const [d, e] = await DnspodAPI.addRecord({
-        Domain: domainName,
-        RecordType: values.recordType,
-        RecordLine: values.line,
-        Value: values.recordValue,
-        SubDomain: values.subDomain,
-        MX: values.recordMX,
-        TTL: values.recordTTL
-      });
-      if (e) {
-        GlobalMessage.error(e);
-        setAddModalLoading(false);
-        return;
-      }
-      if (d?.RecordId !== undefined && d?.RecordId !== null) {
-        await getRecordList();
-        GlobalMessage.success('添加成功');
-        setAddModalVisible(false);
-        setAddModalLoading(false);
-        return;
-      }
-      GlobalMessage.error(d?.Error?.Message ?? '添加失败');
-      setAddModalLoading(false);
-    } catch (e) {
-      return e;
-    }
-  };
-
-  const [modifyForm] = Form.useForm<FormData>();
-  const [modifyModalLoading, setModifyModalLoading] = useState(false);
-  const [modifyModalVisible, setModifyModalVisible] = useState(false);
-
-  const onModifyModalOK = async () => {
-    try {
-      const values = await modifyForm.validate();
-      setModifyModalLoading(true);
-      if (domainName === undefined || recordToEdit === undefined) {
-        setModifyModalLoading(false);
-        GlobalMessage.error('DomainName或RecordToEdit为空！');
-        return;
-      }
-
-      if (providerType === 'cloudflare' && provider && zoneId) {
-        const recordData: Parameters<typeof provider.updateRecord>[2] = {
-          name: values.subDomain,
-          type: values.recordType as DNSRecord['type'],
-          value: values.recordValue,
-          ttl: values.recordTTL,
-          priority: values.recordMX,
-          line: values.line
-        };
-        if (values.recordType === 'SRV') {
-          recordData.weight = values.recordWeight;
-          recordData.port = values.recordPort;
-        }
-        const [, success] = await provider.updateRecord(zoneId, String(recordToEdit.RecordId), recordData);
-        if (success) {
-          await getRecordList();
-          GlobalMessage.success('修改成功');
-          setModifyModalVisible(false);
-          setModifyModalLoading(false);
-          return;
-        }
-        GlobalMessage.error('修改失败');
-        setModifyModalLoading(false);
-        return;
-      }
-
-      const [d, e] = await DnspodAPI.modifyRecord({
-        Domain: domainName,
-        RecordType: values.recordType,
-        RecordLine: values.line,
-        Value: values.recordValue,
-        SubDomain: values.subDomain,
-        MX: values.recordMX,
-        TTL: values.recordTTL,
-        RecordId: recordToEdit.RecordId!
-      });
-      if (e) {
-        GlobalMessage.error(e);
-        setModifyModalLoading(false);
-        return;
-      }
-      if (d?.RecordId !== undefined && d?.RecordId !== null) {
-        await getRecordList();
-        GlobalMessage.success('修改成功');
-        setModifyModalVisible(false);
-        setModifyModalLoading(false);
-        return;
-      }
-      setModifyModalLoading(false);
-      GlobalMessage.error(d?.Error?.Message ?? '修改失败');
-    } catch (e) {
-      return e;
-    }
-  };
-
-  const resetModifyForm = useCallback(() => {
-    if (recordToEdit) {
-      modifyForm.setFieldsValue({
-        subDomain: recordToEdit.Name,
-        recordType: recordToEdit.Type,
-        line: '默认',
-        recordMX: recordToEdit.MX,
-        recordWeight: (recordToEdit as Dnspod.RecordListItem & { Weight?: number }).Weight,
-        recordPort: (recordToEdit as Dnspod.RecordListItem & { Port?: number }).Port,
-        recordTTL: recordToEdit.TTL,
-        recordValue: recordToEdit.Value
-      });
-    } else {
-      modifyForm.clearFields();
-    }
-  }, [modifyForm, recordToEdit]);
-
-  useEffect(() => {
-    resetModifyForm();
-  }, [recordToEdit, resetModifyForm]);
-
-  useEffect(() => {
-    if (
-      init &&
-      recordList.length === 0 &&
-      subDomain !== '' &&
-      subDomain !== '@' &&
-      subDomain !== CUFOON_NEWPOD_CERT_SERVICE &&
-      subDomain !== CUFOON_NEWPOD_MAIL_SERVICE &&
-      notExceptedSubDomain(subDomain)
-    ) {
-      changeSubdomain('');
-    }
-  }, [recordList, subDomain, init, changeSubdomain]);
+  const capabilities = provider?.capabilities;
+  const showBatchActions = isMultiMode && capabilities;
 
   return (
-    <Wrapper>
-      <div className={styles.container}>
-        <div className={styles.filterBar}>
-          <div className={styles.filterLeft}>
-            <Radio.Group
-              className={styles.filterRadio}
-              size='large'
-              type='button'
-              name='position'
-              value={subDomain}
-              onChange={changeSubdomain}
-              options={subDomainList}
-            />
-          </div>
-          <div className={styles.filterRight}>
-            <Button type='primary' onClick={() => setAddModalVisible(true)}>
-              添加解析记录
-            </Button>
-            <div className={styles.filterRefresh} onClick={onRefresh}>
-              {(inRefresh && <IconLoading />) || <IconRefresh />}
-            </div>
-          </div>
+    <div className={styles.container}>
+      <div className={styles.filterBar}>
+        <div className={styles.filterLeft}>
+          <Radio.Group
+            className={styles.filterRadio}
+            size='large'
+            type='button'
+            value={subDomain}
+            onChange={changeSubdomain}
+            options={subDomainList}
+          />
         </div>
-        {renderWaterFall}
-        <div
-          className={cx(
-            styles.multiWrapper,
-            isMultiMode && styles.multiWrapperDisplay
-          )}
-        >
-          <div className={cx(styles.multi, isMultiMode && styles.multiDisplay)}>
-            <div className={styles.multiItem}>
-              <Popconfirm
-                title='删除解析记录'
-                content='确定要批量删除记录吗？'
-                onOk={() => {
-                  multiDeleteRecord();
-                }}
-              >
-                <ButtonMine
-                  loading={multiDeleteRecordLoading}
-                  color={'hsl(0, 38%, 60%)'}
-                >
-                  删除
-                </ButtonMine>
-              </Popconfirm>
-            </div>
-            <div className={styles.multiItem}>
-              <Popconfirm
-                title={'暂停解析'}
-                content={'确定要进行此批量暂停解析操作吗？'}
-                onOk={() => {
-                  multiChangeRecordStateDisable();
-                }}
-              >
-                <ButtonMine
-                  loading={multiChangeRecordStateLoadingDisable}
-                  color={'hsl(39, 38%, 60%)'}
-                >
-                  {'暂停解析'}
-                </ButtonMine>
-              </Popconfirm>
-            </div>
-            <div className={styles.multiItem}>
-              <Popconfirm
-                title={'继续解析'}
-                content={'确定要进行此批量继续解析操作吗？'}
-                onOk={() => {
-                  multiChangeRecordStateEnable();
-                }}
-              >
-                <ButtonMine
-                  loading={multiChangeRecordStateLoadingEnable}
-                  color={'hsl(120, 38%, 60%)'}
-                >
-                  {'继续解析'}
-                </ButtonMine>
-              </Popconfirm>
-            </div>
+        <div className={styles.filterRight}>
+          <Button
+            type='primary'
+            disabled={!provider}
+            onClick={() => setAddModalVisible(true)}
+          >
+            添加解析记录
+          </Button>
+          <div className={styles.filterRefresh} onClick={onRefresh}>
+            {(inRefresh && <IconLoading />) || <IconRefresh />}
           </div>
-          <Modal
-            title='添加解析记录'
-            visible={addModalVisible}
-            onOk={onAddModalOK}
-            confirmLoading={addModalLoading}
-            onCancel={() => setAddModalVisible(false)}
-          >
-            <Form
-              form={addForm}
-              disabled={addModalLoading}
-              initialValues={addModalFormData}
-              onValuesChange={(a) => {
-                setAddModalFormData((prev) => ({
-                  ...prev,
-                  ...a
-                }));
-              }}
-              labelCol={{
-                span: 4,
-                style: { flexBasis: 90 }
-              }}
-              wrapperCol={{
-                span: 20,
-                style: { flexBasis: 'calc(100% - 90px)' }
-              }}
-            >
-              <Form.Item
-                label='主机记录'
-                field='subDomain'
-                rules={[{ required: true }]}
-              >
-                <Input placeholder='' defaultValue={subDomain} />
-              </Form.Item>
-              <Form.Item
-                label='记录类型'
-                required
-                field='recordType'
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={[
-                    'A',
-                    'AAAA',
-                    'CNAME',
-                    'TXT',
-                    'MX',
-                    'CAA',
-                    'NS',
-                    'HTTPS',
-                    'SRV',
-                    'SPF',
-                    'SVCB'
-                  ]}
-                />
-              </Form.Item>
-              <Form.Item
-                label='线路'
-                disabled
-                required
-                field='line'
-                rules={[{ required: true }]}
-              >
-                <Select options={['默认']} />
-              </Form.Item>
-              <Form.Item
-                label='记录值'
-                field='recordValue'
-                rules={[{ required: true }]}
-              >
-                <Input placeholder='' />
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate>
-                {(values) => {
-                  return ['MX', 'HTTPS', 'SRV'].indexOf(values.recordType) > -1 ? (
-                    <Form.Item
-                      label='优先级'
-                      field='recordMX'
-                      rules={[{ required: true }]}
-                    >
-                      <InputNumber precision={0} hideControl />
-                    </Form.Item>
-                  ) : null;
-                }}
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate>
-                {(values) => {
-                  return values.recordType === 'SRV' ? (
-                    <>
-                      <Form.Item
-                        label='权重'
-                        field='recordWeight'
-                        rules={[{ required: true }]}
-                      >
-                        <InputNumber precision={0} hideControl />
-                      </Form.Item>
-                      <Form.Item
-                        label='端口'
-                        field='recordPort'
-                        rules={[{ required: true }]}
-                      >
-                        <InputNumber precision={0} hideControl />
-                      </Form.Item>
-                    </>
-                  ) : null;
-                }}
-              </Form.Item>
-              <Form.Item
-                label='TTL'
-                field='recordTTL'
-                rules={[{ required: true }]}
-              >
-                <InputNumber precision={0} hideControl />
-              </Form.Item>
-            </Form>
-          </Modal>
-          <Modal
-            title='修改解析记录'
-            visible={modifyModalVisible}
-            onOk={onModifyModalOK}
-            confirmLoading={modifyModalLoading}
-            onCancel={() => setModifyModalVisible(false)}
-          >
-            <Form
-              form={modifyForm}
-              disabled={modifyModalLoading}
-              labelCol={{
-                span: 4,
-                style: { flexBasis: 90 }
-              }}
-              wrapperCol={{
-                span: 20,
-                style: { flexBasis: 'calc(100% - 90px)' }
-              }}
-            >
-              <Form.Item
-                label='主机记录'
-                field='subDomain'
-                rules={[{ required: true }]}
-              >
-                <Input placeholder='' defaultValue={subDomain} />
-              </Form.Item>
-              <Form.Item
-                label='记录类型'
-                required
-                field='recordType'
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={[
-                    'A',
-                    'AAAA',
-                    'CNAME',
-                    'TXT',
-                    'MX',
-                    'CAA',
-                    'NS',
-                    'HTTPS',
-                    'SRV',
-                    'SPF',
-                    'SVCB'
-                  ]}
-                />
-              </Form.Item>
-              <Form.Item
-                label='线路'
-                disabled
-                required
-                field='line'
-                rules={[{ required: true }]}
-              >
-                <Select options={['默认']} />
-              </Form.Item>
-              <Form.Item
-                label='记录值'
-                field='recordValue'
-                rules={[{ required: true }]}
-              >
-                <Input placeholder='' />
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate>
-                {(values) => {
-                  return ['MX', 'HTTPS', 'SRV'].indexOf(values.recordType) > -1 ? (
-                    <Form.Item
-                      label='优先级'
-                      field='recordMX'
-                      rules={[{ required: true }]}
-                    >
-                      <InputNumber precision={0} hideControl />
-                    </Form.Item>
-                  ) : null;
-                }}
-              </Form.Item>
-              <Form.Item noStyle shouldUpdate>
-                {(values) => {
-                  return values.recordType === 'SRV' ? (
-                    <>
-                      <Form.Item
-                        label='权重'
-                        field='recordWeight'
-                        rules={[{ required: true }]}
-                      >
-                        <InputNumber precision={0} hideControl />
-                      </Form.Item>
-                      <Form.Item
-                        label='端口'
-                        field='recordPort'
-                        rules={[{ required: true }]}
-                      >
-                        <InputNumber precision={0} hideControl />
-                      </Form.Item>
-                    </>
-                  ) : null;
-                }}
-              </Form.Item>
-              <Form.Item
-                label='TTL'
-                field='recordTTL'
-                rules={[{ required: true }]}
-              >
-                <InputNumber precision={0} hideControl />
-              </Form.Item>
-            </Form>
-            <Button type='default' onClick={resetModifyForm}>
-              重置
-            </Button>
-          </Modal>
         </div>
       </div>
-    </Wrapper>
+      {init ? renderWaterFall : null}
+      <div
+        className={cx(
+          styles.multiWrapper,
+          showBatchActions && styles.multiWrapperDisplay
+        )}
+      >
+        <div className={cx(styles.multi, showBatchActions && styles.multiDisplay)}>
+          <div className={styles.multiItem}>
+            <ButtonMine
+              loading={multiLoading === 'delete'}
+              color={'hsl(0, 38%, 60%)'}
+              onClick={() => runBatch('delete', deleteRecord, '批量删除成功')}
+            >
+              删除
+            </ButtonMine>
+          </div>
+          {capabilities?.canToggleEnabled && (
+            <>
+              <div className={styles.multiItem}>
+                <ButtonMine
+                  loading={multiLoading === 'disable'}
+                  color={'hsl(39, 38%, 60%)'}
+                  onClick={() =>
+                    runBatch(
+                      'disable',
+                      (id) => setRecordEnabled(id, false),
+                      '批量暂停成功'
+                    )
+                  }
+                >
+                  暂停解析
+                </ButtonMine>
+              </div>
+              <div className={styles.multiItem}>
+                <ButtonMine
+                  loading={multiLoading === 'enable'}
+                  color={'hsl(120, 38%, 60%)'}
+                  onClick={() =>
+                    runBatch(
+                      'enable',
+                      (id) => setRecordEnabled(id, true),
+                      '批量恢复成功'
+                    )
+                  }
+                >
+                  继续解析
+                </ButtonMine>
+              </div>
+            </>
+          )}
+          {capabilities?.canToggleProxied && (
+            <>
+              <div className={styles.multiItem}>
+                <ButtonMine
+                  loading={multiLoading === 'unproxy'}
+                  color={'hsl(39, 38%, 60%)'}
+                  onClick={() =>
+                    runBatch(
+                      'unproxy',
+                      (id) => setRecordProxied(id, false),
+                      '批量关闭代理成功'
+                    )
+                  }
+                >
+                  关闭代理
+                </ButtonMine>
+              </div>
+              <div className={styles.multiItem}>
+                <ButtonMine
+                  loading={multiLoading === 'proxy'}
+                  color={'hsl(120, 38%, 60%)'}
+                  onClick={() =>
+                    runBatch(
+                      'proxy',
+                      (id) => setRecordProxied(id, true),
+                      '批量开启代理成功'
+                    )
+                  }
+                >
+                  开启代理
+                </ButtonMine>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      {provider && (
+        <>
+          <RecordFormModal
+            key={`add-${addModalVisible}`}
+            visible={addModalVisible}
+            title='添加解析记录'
+            loading={modalLoading}
+            zoneName={zoneName}
+            capabilities={provider.capabilities}
+            initialHost={subDomain === '@' || subDomain === '' ? '@' : subDomain}
+            defaultTTL={defaultTTL}
+            onCancel={() => setAddModalVisible(false)}
+            onSubmit={onAddSubmit}
+          />
+          <RecordFormModal
+            key={`modify-${recordToEdit?.id ?? ''}-${modifyModalVisible}`}
+            visible={modifyModalVisible}
+            title='修改解析记录'
+            loading={modalLoading}
+            zoneName={zoneName}
+            capabilities={provider.capabilities}
+            initialRecord={recordToEdit}
+            onCancel={() => setModifyModalVisible(false)}
+            onSubmit={onModifySubmit}
+          />
+        </>
+      )}
+    </div>
   );
 };
+
 export default ManagePage;

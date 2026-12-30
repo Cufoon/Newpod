@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Footer from '$components/footer';
 import Navbar from '$components/nav';
-import { getCurrentAccount } from '$service/account';
-
+import { getCurrentAccount } from '$dns/account';
 import styles from './app.module.scss';
 
 const App: React.FC = () => {
@@ -23,7 +22,7 @@ const App: React.FC = () => {
     return () => {
       living = false;
     };
-  }, []);
+  }, [navigate]);
 
   return (
     (init && (

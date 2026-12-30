@@ -1,33 +1,52 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { getCurrentProvider } from '$dns/account';
 
 const Index: React.FC = () => {
   const navigate = useNavigate();
-  const { domainName } = useParams();
+  const { zoneId } = useParams();
   const [searchQuery] = useSearchParams();
 
-  console.log('domainName', searchQuery.get('domainName'));
-  const domainNamePrefered = searchQuery.get('domainName') || domainName;
+  const target = searchQuery.get('zoneId') || searchQuery.get('domainName') || zoneId;
 
   useEffect(() => {
-    if (domainNamePrefered === undefined) {
+    if (!target) {
       navigate('/', { replace: true });
       return;
     }
-    let tmp = domainNamePrefered;
-    if (tmp.at(-1) === '/') {
-      tmp = tmp.substring(0, tmp.length - 1);
+    let raw = target.replace(/\/+$/, '');
+    // 支持 web+newpod://<zoneId> 以及 web+<provider>://<domain> 唤起协议
+    const schemeMatch = raw.match(/^web\+([^:]+):\/\/(.+)$/);
+    if (schemeMatch) {
+      raw = schemeMatch[2];
+      const isPlainZoneLink = schemeMatch[1] === 'newpod';
+      if (!isPlainZoneLink) {
+        (async () => {
+          const provider = await getCurrentProvider();
+          if (provider) {
+            const res = await provider.listZones();
+            if (res.ok) {
+              const matched = res.data.find(
+                (zone) => zone.name.toLowerCase() === raw.toLowerCase()
+              );
+              if (matched) {
+                navigate(`/manage/${encodeURIComponent(matched.id)}/record`, {
+                  replace: true
+                });
+                return;
+              }
+            }
+          }
+          navigate(`/manage/${encodeURIComponent(raw)}/record`, {
+            replace: true
+          });
+        })();
+        return;
+      }
     }
-    if (tmp.indexOf('web+newpod://') === 0) {
-      navigate(`/manage/${tmp.substring(13)}/record`, { replace: true });
-      return;
-    }
-    if (tmp.indexOf('web+newpod+cloudflare://') === 0) {
-      navigate(`/manage/${tmp.substring(24)}/cloudflare/record`, { replace: true });
-      return;
-    }
-    navigate(`/manage/${tmp}/record`, { replace: true });
-  }, [domainNamePrefered, navigate]);
+    navigate(`/manage/${encodeURIComponent(raw)}/record`, { replace: true });
+  }, [target, navigate]);
+
   return null;
 };
 

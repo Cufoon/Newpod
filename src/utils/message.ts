@@ -14,7 +14,7 @@ class MessageLoading {
 
   loading(content?: string) {
     this.canShowDelayLoading = false;
-    this.timerId && clearTimeout(this.timerId);
+    if (this.timerId) clearTimeout(this.timerId);
     this.closer?.();
     this.timerId = undefined;
     this.closer = undefined;
@@ -28,7 +28,7 @@ class MessageLoading {
 
   hide() {
     this.canShowDelayLoading = false;
-    this.timerId && clearTimeout(this.timerId);
+    if (this.timerId) clearTimeout(this.timerId);
     setTimeout(() => {
       this.closer?.();
       this.timerId = undefined;

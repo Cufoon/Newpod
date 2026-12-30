@@ -6,7 +6,7 @@ interface Params<T> {
   delay?: number;
 }
 
-const delayChange = <T = boolean>(
+const useDelayChange = <T = boolean>(
   params?: Params<T>
 ): [
   T,
@@ -19,43 +19,42 @@ const delayChange = <T = boolean>(
   const [defaultIndex] = useState<number>(params?.default ?? 0);
   const [delay] = useState<number>(params?.delay ?? 200);
   const [value, setValue] = useState<T>(dataList[defaultIndex] as T);
-  const timer = useRef<NodeJS.Timeout | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const delaySet = (value: T) => {
-    timer.current && clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      setValue(value);
-    }, delay);
-  };
+  const delaySet = useCallback(
+    (next: T) => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(() => setValue(next), delay);
+    },
+    [delay]
+  );
 
   const setDelay = useCallback(
     (index?: number | boolean) => {
-      if (index === undefined || index === null) {
-        index = 1;
-      } else if (index === false) {
-        index = 0;
-      } else if (index === true) {
-        index = 1;
-      }
-      if (index >= 0) {
-        delaySet(dataList[index] as T);
+      const idx =
+        index === undefined || index === null || index === true
+          ? 1
+          : index === false
+            ? 0
+            : index;
+      if (idx >= 0 && dataList[idx] !== undefined) {
+        delaySet(dataList[idx] as T);
       }
     },
-    [dataList]
+    [dataList, delaySet]
   );
 
   const set = useCallback(
     (index?: number | boolean) => {
-      if (index === undefined || index === null) {
-        index = 0;
-      } else if (index === false) {
-        index = 0;
-      } else if (index === true) {
-        index = 1;
-      }
-      if (index >= 0) {
-        timer.current && clearTimeout(timer.current);
-        setValue(dataList[index] as T);
+      const idx =
+        index === undefined || index === null || index === false
+          ? 0
+          : index === true
+            ? 1
+            : index;
+      if (timer.current) clearTimeout(timer.current);
+      if (idx >= 0 && dataList[idx] !== undefined) {
+        setValue(dataList[idx] as T);
       }
     },
     [dataList]
@@ -63,11 +62,11 @@ const delayChange = <T = boolean>(
 
   useEffect(() => {
     return () => {
-      timer.current && clearTimeout(timer.current);
+      if (timer.current) clearTimeout(timer.current);
     };
   }, []);
 
   return [value, setDelay, set];
 };
 
-export default delayChange;
+export default useDelayChange;
