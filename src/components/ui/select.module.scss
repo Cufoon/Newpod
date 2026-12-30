@@ -1,0 +1,147 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px 0 12px;
+  border: 1px solid #d9dee8;
+  border-radius: 10px;
+  background: #fff;
+  color: rgba(20, 26, 38, 0.88);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+
+  &:hover:not(:disabled) {
+    border-color: #b7cbff;
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: #165dff;
+    box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+  }
+
+  &:disabled {
+    background: #f7f8fa;
+    color: rgba(20, 26, 38, 0.4);
+    cursor: not-allowed;
+  }
+}
+
+.defaultSize {
+  height: 36px;
+}
+
+.small {
+  height: 30px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.open {
+  border-color: #165dff;
+  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+}
+
+.placeholder {
+  color: rgba(20, 26, 38, 0.32);
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: rgba(20, 26, 38, 0.38);
+  font-size: 14px;
+  transition: transform 150ms ease;
+}
+
+.arrowOpen {
+  transform: rotate(180deg);
+}
+
+.popup {
+  position: fixed;
+  z-index: 2600;
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid rgba(20, 26, 38, 0.06);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 32px rgba(20, 40, 80, 0.16);
+}
+
+.search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 10px;
+  border: 1px solid #e6eaf2;
+  border-radius: 8px;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+
+  &:focus {
+    border-color: #165dff;
+  }
+}
+
+.list {
+  max-height: 240px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: rgba(20, 26, 38, 0.82);
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background: #f2f6ff;
+  }
+}
+
+.optionSelected {
+  background: #f0f5ff;
+  color: #165dff;
+  font-weight: 500;
+}
+
+.optionCreate {
+  color: #165dff;
+}
+
+.check {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.empty {
+  padding: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(20, 26, 38, 0.4);
+}

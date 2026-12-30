@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Image, List } from '@arco-design/web-react';
 import {
   getAccountSelection,
   getCurrentProvider
@@ -20,6 +19,32 @@ interface ZoneCard {
   providerName: string;
   accountLabel: string;
 }
+
+const ZoneFavicon: React.FC<{ domain: string }> = ({ domain }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <img
+        className={styles.homeDomainLogo}
+        width={32}
+        height={32}
+        style={{ background: '#000', borderRadius: '100%' }}
+        src={`${import.meta.env.BASE_URL}favicon-32x32.png`}
+        alt='favicon'
+      />
+    );
+  }
+  return (
+    <img
+      className={styles.homeDomainLogo}
+      width={32}
+      height={32}
+      src={`https://${domain}/favicon.ico`}
+      alt=''
+      onError={() => setFailed(true)}
+    />
+  );
+};
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -94,22 +119,8 @@ const HomePage: React.FC = () => {
 
   return (
     <div className={styles.homeContainer}>
-      <List
-        className={styles.homeList}
-        throttleDelay={300}
-        size='large'
-        dataSource={zoneList}
-        grid={{
-          justify: 'center',
-          align: 'center',
-          xs: 24,
-          sm: 12,
-          md: 12,
-          lg: 8,
-          xl: 6,
-          xxl: 4
-        }}
-        render={(item) => (
+      <div className={styles.homeGrid}>
+        {zoneList.map((item) => (
           <div
             key={item.key}
             className={styles.homeListItem}
@@ -120,36 +131,28 @@ const HomePage: React.FC = () => {
             <div className={styles.homeListItemContent}>
               <div className={styles.homeDomainNameLine}>
                 <div className={styles.homeDomainName}>{item.zone.name}</div>
-                <Image
-                  className={styles.homeDomainLogo}
-                  width={32}
-                  height={32}
-                  src={`https://${item.zone.name}/favicon.ico`}
-                  error={
-                    <img
-                      style={{ background: '#000', borderRadius: '100%' }}
-                      width={32}
-                      height={32}
-                      src='/favicon-32x32.png'
-                      alt='favicon'
-                    />
-                  }
-                />
+                <ZoneFavicon domain={item.zone.name} />
               </div>
               <InfoLine title={'域名'} content={item.zone.name} />
               <InfoLine title={'供应商'} content={item.providerName} />
               {showAccountLine && (
                 <InfoLine title={'账户'} content={item.accountLabel || '-'} />
               )}
-              <InfoLine title={'备注'} content={item.zone.remark || '你没有留备注'} />
-              <InfoLine title={'创建时间'} content={item.zone.createdAt || '-'} />
+              <InfoLine
+                title={'备注'}
+                content={item.zone.remark || '你没有留备注'}
+              />
+              <InfoLine
+                title={'创建时间'}
+                content={item.zone.createdAt || '-'}
+              />
               <div className={styles.homeDomainStatusLine}>
                 <Status status={item.zone.status} />
               </div>
             </div>
           </div>
-        )}
-      />
+        ))}
+      </div>
     </div>
   );
 };

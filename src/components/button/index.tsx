@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import styles from './index.module.scss';
@@ -7,7 +7,7 @@ interface Props {
   color?: string;
   children?: ReactNode;
   className?: string;
-  onClick?: React.MouseEventHandler<HTMLDivElement>;
+  onClick?: MouseEventHandler<HTMLButtonElement>;
   loading?: boolean;
 }
 
@@ -17,7 +17,7 @@ const Index: React.FC<Props> = ({
   onClick,
   loading = false
 }) => {
-  const click = (event: React.MouseEvent<HTMLDivElement>) => {
+  const click: MouseEventHandler<HTMLButtonElement> = (event) => {
     if (loading) {
       return;
     }
@@ -25,10 +25,13 @@ const Index: React.FC<Props> = ({
   };
 
   return (
-    <div
+    <button
+      type='button'
       onClick={click}
       className={styles.wrapper}
       style={{ color: color, borderColor: color }}
+      disabled={loading}
+      aria-busy={loading || undefined}
     >
       {loading && (
         <FontAwesomeIcon
@@ -37,7 +40,7 @@ const Index: React.FC<Props> = ({
         />
       )}
       {children}
-    </div>
+    </button>
   );
 };
 

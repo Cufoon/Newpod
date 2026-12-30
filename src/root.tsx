@@ -1,5 +1,4 @@
 import { createRoot } from 'react-dom/client';
-import { ConfigProvider } from '@arco-design/web-react';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import {
   faClock,
@@ -38,25 +37,5 @@ library.add(
 const container = document.getElementById('app');
 if (container) {
   const root = createRoot(container);
-  root.render(
-    <ConfigProvider
-      autoInsertSpaceInButton
-      componentConfig={{
-        Modal: {
-          closable: false
-        },
-        Pagination: {
-          hideOnSinglePage: true
-        },
-        'List.Item': {
-          style: {
-            borderRadius: '12px',
-            overflow: 'hidden'
-          }
-        }
-      }}
-    >
-      <Routes />
-    </ConfigProvider>
-  );
+  root.render(<Routes />);
 }

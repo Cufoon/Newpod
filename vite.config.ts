@@ -1,7 +1,6 @@
 import { createRequire } from 'module';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react-swc';
-import { vitePluginForArco } from '@arco-plugins/vite-react';
 
 const require = createRequire(import.meta.url);
 
@@ -26,7 +25,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     base,
-    plugins: [react(), vitePluginForArco({ style: 'css' })],
+    plugins: [react()],
     resolve: {
       alias: {
         '@': '/src',
@@ -98,24 +97,6 @@ export default defineConfig(({ command, mode }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('@arco-design/web-react/icon')) {
-              return 'arco_icon';
-            }
-            if (id.includes('@arco-design/web-react/es/Button')) {
-              return 'arco_button';
-            }
-            if (id.includes('@arco-design/web-react/es/Form')) {
-              return 'arco_form';
-            }
-            if (id.includes('@arco-design/web-react/es/List')) {
-              return 'arco_list';
-            }
-            if (id.includes('@arco-design/web-react/es/Select')) {
-              return 'arco_select';
-            }
-            if (id.includes('@arco-design/web-react')) {
-              return 'arco';
-            }
             if (
               id.includes('@fortawesome/fontawesome-svg-core') ||
               id.includes('@fortawesome/free-regular-svg-icons') ||

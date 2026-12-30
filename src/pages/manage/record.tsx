@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import cx from 'classnames';
-import { Modal, Popconfirm } from '@arco-design/web-react';
+import { Button as UiButton, Modal, Popconfirm } from '$components/ui';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Button from '$components/button';
 import Status from '$components/status';
@@ -36,6 +36,7 @@ const RecordLine: React.FC<Props> = ({
   const [checked, setChecked] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [detailVisible, setDetailVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const runWithGuard = async (fn: () => Promise<unknown>, setLoading: (v: boolean) => void) => {
@@ -55,6 +56,7 @@ const RecordLine: React.FC<Props> = ({
   const hostLabel = relativeRecordName(data.name, zoneName);
 
   return (
+    <>
     <div
       className={styles.record}
       style={{ borderColor: checked ? 'rgb(22, 93, 255)' : undefined }}
@@ -71,17 +73,7 @@ const RecordLine: React.FC<Props> = ({
             <div className={styles.recordBodyValueLook}>
               <div
                 className={styles.recordBodyValueLookButton}
-                onClick={() =>
-                  Modal.info({
-                    icon: null,
-                    title: '记录值详情',
-                    content: (
-                      <div className={styles.recordBodyValueBody}>
-                        {valueText}
-                      </div>
-                    )
-                  })
-                }
+                onClick={() => setDetailVisible(true)}
               >
                 查看详情
               </div>
@@ -303,6 +295,22 @@ const RecordLine: React.FC<Props> = ({
         </div>
       </div>
     </div>
+    <Modal
+      visible={detailVisible}
+      title='记录值详情'
+      onCancel={() => setDetailVisible(false)}
+      footer={
+        <UiButton
+          variant='primary'
+          onClick={() => setDetailVisible(false)}
+        >
+          知道了
+        </UiButton>
+      }
+    >
+      <div className={styles.recordBodyValueBody}>{valueText}</div>
+    </Modal>
+    </>
   );
 };
 

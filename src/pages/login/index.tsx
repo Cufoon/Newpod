@@ -1,8 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidV4 } from 'uuid';
-import { Button, Form, Input, Typography } from '@arco-design/web-react';
-import { IconArrowLeft, IconCheck, IconLock, IconTag, IconUser } from '@arco-design/web-react/icon';
+import {
+  ArrowLeftIcon,
+  Button,
+  CheckIcon,
+  Field,
+  Input,
+  LockIcon,
+  TagIcon,
+  UserIcon
+} from '$components/ui';
 import Footer from '$components/footer';
 import {
   addAccount,
@@ -36,70 +44,98 @@ const CredentialForm: React.FC<CredentialFormProps> = ({
   hasExisting,
   onSubmit
 }) => {
-  const [form] = Form.useForm<UserFormData>();
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const setField = (key: string, value: string) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+
+    const nextErrors: Record<string, string> = {};
+    for (const field of descriptor.credentialFields) {
+      const value = String(values[field.key] ?? '').trim();
+      if (field.required && !value) {
+        nextErrors[field.key] = `请输入${field.label}`;
+      }
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      const firstKey = Object.keys(nextErrors)[0];
+      const target = event.currentTarget.querySelector<HTMLInputElement>(
+        `[name="${firstKey}"]`
+      );
+      target?.focus();
+      return;
+    }
+
+    await onSubmit({
+      ...values,
+      userMark: String(values.userMark ?? '')
+    });
+  };
 
   return (
-    <Form
-      form={form}
-      className={styles.form}
-      size='large'
-      layout='vertical'
-      onSubmit={onSubmit}
-    >
+    <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.sectionTitle}>账户信息</div>
-      <Form.Item field='userMark' className={styles.formItem}>
+      <div className={styles.userMarkItem}>
         <Input
-          prefix={<IconTag />}
+          name='userMark'
+          size='large'
+          prefix={<TagIcon />}
           allowClear
-          className={styles.formInput}
+          disabled={submitting}
           placeholder='账户备注（可留空，自动随机生成）'
+          value={values.userMark ?? ''}
+          onValueChange={(value) => setField('userMark', value)}
         />
-      </Form.Item>
+      </div>
 
       <div className={styles.sectionTitle}>{descriptor.name} 凭证</div>
       {descriptor.credentialFields.map((field) => {
         const isPassword = field.inputType === 'password';
         return (
-          <Form.Item
+          <Field
             key={field.key}
-            field={field.key}
             label={field.label}
-            rules={
-              field.required
-                ? [{ required: true, message: `请输入${field.label}` }]
-                : undefined
-            }
-            className={styles.formItem}
-            extra={field.help}
+            required={field.required}
+            error={errors[field.key]}
+            help={field.help}
           >
-            {isPassword ? (
-              <Input.Password
-                prefix={<IconLock />}
-                allowClear
-                autoComplete='new-password'
-                className={styles.formInput}
-                placeholder={field.placeholder || field.label}
-              />
-            ) : (
-              <Input
-                prefix={<IconUser />}
-                allowClear
-                autoComplete='off'
-                className={styles.formInput}
-                placeholder={field.placeholder || field.label}
-              />
-            )}
-          </Form.Item>
+            <Input
+              name={field.key}
+              type={isPassword ? 'password' : 'text'}
+              size='large'
+              prefix={isPassword ? <LockIcon /> : <UserIcon />}
+              allowClear
+              disabled={submitting}
+              invalid={Boolean(errors[field.key])}
+              autoComplete={isPassword ? 'new-password' : 'off'}
+              placeholder={field.placeholder || field.label}
+              value={values[field.key] ?? ''}
+              onValueChange={(value) => setField(field.key, value)}
+            />
+          </Field>
         );
       })}
 
-      <Form.Item className={styles.submitItem}>
+      <div className={styles.submitItem}>
         <Button
-          type='primary'
+          variant='primary'
           htmlType='submit'
-          long
+          size='large'
+          block
           loading={submitting}
-          disabled={submitting}
           className={styles.formSubmit}
         >
           {submitting
@@ -108,8 +144,8 @@ const CredentialForm: React.FC<CredentialFormProps> = ({
               ? '添加并切换账户'
               : '添加并登录'}
         </Button>
-      </Form.Item>
-    </Form>
+      </div>
+    </form>
   );
 };
 
@@ -200,9 +236,9 @@ const LoginPage: React.FC = () => {
 
         {hasAccount && (
           <Button
-            type='text'
+            variant='text'
             size='small'
-            icon={<IconArrowLeft />}
+            icon={<ArrowLeftIcon />}
             className={styles.backLink}
             onClick={() => navigate('/', { replace: true })}
           >
@@ -231,11 +267,9 @@ const LoginPage: React.FC = () => {
                 >
                   <div className={styles.providerCardTop}>
                     <span className={styles.providerName}>{item.name}</span>
-                    {active && <IconCheck className={styles.providerCheck} />}
+                    {active && <CheckIcon className={styles.providerCheck} />}
                   </div>
-                  <Typography.Text type='secondary' className={styles.providerDesc}>
-                    {item.description}
-                  </Typography.Text>
+                  <div className={styles.providerDesc}>{item.description}</div>
                 </button>
               );
             })}

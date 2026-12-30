@@ -152,37 +152,10 @@
     width: 100%;
     box-sizing: border-box;
     margin-top: 22px;
-
-    :global(.arco-form-item-label) {
-      font-size: 12px;
-      font-weight: 600;
-      color: rgba(20, 26, 38, 0.72);
-    }
-
-    :global(.arco-form-item-message),
-    :global(.arco-form-item-extra) {
-      font-size: 12px;
-    }
   }
 
-  .formItem {
+  .userMarkItem {
     margin-bottom: 16px;
-    width: 100%;
-    box-sizing: border-box;
-
-    & > div {
-      width: 100%;
-    }
-  }
-
-  .formInput {
-    border-radius: 10px;
-
-    :global(.arco-input-wrapper),
-    :global(.arco-input-prefix),
-    :global(.arco-input-suffix) {
-      border-radius: 10px;
-    }
   }
 
   .submitItem {
@@ -193,8 +166,6 @@
 
   .formSubmit {
     border-radius: 10px;
-    height: 44px;
-    font-size: 15px;
     font-weight: 600;
   }
 

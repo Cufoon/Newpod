@@ -1,0 +1,58 @@
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 16px;
+}
+
+.vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.horizontal {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.label {
+  color: rgba(20, 26, 38, 0.72);
+  font-size: 13px;
+  line-height: 1.4;
+
+  &.required::after {
+    content: ' *';
+    color: #f53f3f;
+  }
+}
+
+.vertical .label {
+  font-weight: 600;
+}
+
+.horizontal .label {
+  flex: 0 0 82px;
+  padding-top: 9px;
+  text-align: right;
+}
+
+.control {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.error {
+  color: #f53f3f;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.help {
+  color: rgba(20, 26, 38, 0.48);
+  font-size: 12px;
+  line-height: 1.5;
+}

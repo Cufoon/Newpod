@@ -1,4 +1,4 @@
-// 全局轻量提示（React 19 兼容，不依赖 Arco 命令式 Message）
+// 全局轻量提示样式
 .np-toast-stack {
   position: fixed;
   top: 20px;
@@ -81,14 +81,6 @@
   }
 }
 
-// fix arco ex styles
-body {
-  --border-radius-none: 4px;
-  --border-radius-small: 8px;
-  --border-radius-medium: 10px;
-  --border-radius-large: 12px;
-}
-
 html {
   padding: 0;
   margin: 0;
@@ -139,4 +131,21 @@ div,
 footer,
 main {
   box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+.np-spin {
+  animation: npSpin 800ms linear infinite;
+}
+
+@keyframes npSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }

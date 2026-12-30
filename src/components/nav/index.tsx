@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Modal, Popconfirm, Select } from '@arco-design/web-react';
 import {
-  IconDelete,
-  IconPlus,
-  IconSettings,
-  IconUser
-} from '@arco-design/web-react/icon';
+  Button,
+  DeleteIcon,
+  Modal,
+  PlusIcon,
+  Popconfirm,
+  Select,
+  SettingsIcon,
+  UserIcon
+} from '$components/ui';
 import {
   AGGREGATE_ACCOUNT_ID,
   clearAccounts,
@@ -107,6 +110,16 @@ const Nav: React.FC = () => {
     setVisible(true);
   };
 
+  const accountOptions = [
+    { label: '全部账户 · 聚合视图', value: AGGREGATE_ACCOUNT_ID },
+    ...accounts.map((account) => ({
+      label: `${account.label} · ${
+        getProviderDescriptor(account.providerId)?.name ?? account.providerId
+      }`,
+      value: account.localId
+    }))
+  ];
+
   return (
     <header className={styles.appHeader}>
       <div className={styles.appHeaderContainer}>
@@ -121,22 +134,14 @@ const Nav: React.FC = () => {
             <Select
               size='small'
               value={currentId}
+              options={accountOptions}
               onChange={onSwitchAccount}
               className={styles.appHeaderAccounts}
-            >
-              <Select.Option value={AGGREGATE_ACCOUNT_ID}>
-                全部账户 · 聚合视图
-              </Select.Option>
-              {accounts.map((account) => (
-                <Select.Option key={account.localId} value={account.localId}>
-                  {`${account.label} · ${getProviderDescriptor(account.providerId)?.name ?? account.providerId}`}
-                </Select.Option>
-              ))}
-            </Select>
+            />
           )}
           {accounts.length === 1 && (
             <div className={styles.appHeaderAccountBadge} title='当前账户'>
-              <IconUser />
+              <UserIcon />
               <span>{accounts[0].label}</span>
             </div>
           )}
@@ -144,28 +149,29 @@ const Nav: React.FC = () => {
             className={styles.appHeaderSetting}
             onClick={onOpenSettings}
           >
-            <IconSettings style={{ fontSize: '24px' }} />
+            <SettingsIcon style={{ fontSize: '24px' }} />
           </div>
         </div>
       </div>
       <Modal
         title='账户与设置'
         visible={visible}
+        width={460}
         className={styles.appHeaderModal}
-        onOk={() => setVisible(false)}
         onCancel={() => setVisible(false)}
-        okText='完成'
-        cancelButtonProps={{ style: { display: 'none' } }}
-        autoFocus={false}
-        focusLock={true}
+        footer={
+          <Button variant='primary' onClick={() => setVisible(false)}>
+            完成
+          </Button>
+        }
       >
         <div className={styles.appHeaderModalSection}>
           <div className={styles.appHeaderModalSectionHeader}>
             <span>已保存账户</span>
             <Button
               size='small'
-              type='primary'
-              icon={<IconPlus />}
+              variant='primary'
+              icon={<PlusIcon />}
               onClick={() => navigate('/setting')}
             >
               添加账户
@@ -202,9 +208,10 @@ const Nav: React.FC = () => {
                     >
                       <Button
                         size='small'
-                        type='text'
-                        status='danger'
-                        icon={<IconDelete />}
+                        variant='text'
+                        danger
+                        aria-label='删除账户'
+                        icon={<DeleteIcon />}
                       />
                     </Popconfirm>
                   </div>
@@ -223,13 +230,10 @@ const Nav: React.FC = () => {
             <span>危险操作</span>
           </div>
           <Popconfirm
-            focusLock
             title='确认要清空所有本地保存的账户吗？'
             onOk={() => onClearAccounts()}
           >
-            <Button type='default' status='danger'>
-              清除所有账户
-            </Button>
+            <Button danger>清除所有账户</Button>
           </Popconfirm>
         </div>
       </Modal>

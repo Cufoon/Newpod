@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, Radio } from '@arco-design/web-react';
-import { IconLoading, IconRefresh } from '@arco-design/web-react/icon';
+import { Button, RadioGroup, RefreshIcon, SpinnerIcon } from '$components/ui';
 import cx from 'classnames';
 import ButtonMine from '$components/button';
 import WaterFall from '$components/waterfall';
@@ -341,10 +340,9 @@ const ManagePage: React.FC = () => {
     <div className={styles.container}>
       <div className={styles.filterBar}>
         <div className={styles.filterLeft}>
-          <Radio.Group
+          <RadioGroup
             className={styles.filterRadio}
             size='large'
-            type='button'
             value={subDomain}
             onChange={changeSubdomain}
             options={subDomainList}
@@ -352,14 +350,18 @@ const ManagePage: React.FC = () => {
         </div>
         <div className={styles.filterRight}>
           <Button
-            type='primary'
+            variant='primary'
             disabled={!provider}
             onClick={() => setAddModalVisible(true)}
           >
             添加解析记录
           </Button>
           <div className={styles.filterRefresh} onClick={onRefresh}>
-            {(inRefresh && <IconLoading />) || <IconRefresh />}
+            {inRefresh ? (
+              <SpinnerIcon className='np-spin' />
+            ) : (
+              <RefreshIcon />
+            )}
           </div>
         </div>
       </div>

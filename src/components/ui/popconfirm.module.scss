@@ -1,0 +1,50 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+}
+
+.popup {
+  position: fixed;
+  z-index: 2700;
+  width: 280px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px solid rgba(20, 26, 38, 0.06);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(20, 40, 80, 0.18);
+  animation: npPopIn 140ms ease-out;
+}
+
+.title {
+  color: rgb(20, 26, 38);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.content {
+  margin-top: 6px;
+  color: rgba(20, 26, 38, 0.58);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+@keyframes npPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

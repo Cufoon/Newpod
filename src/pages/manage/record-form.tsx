@@ -1,5 +1,12 @@
-import React, { useEffect } from 'react';
-import { Form, Input, InputNumber, Modal, Select, Switch } from '@arco-design/web-react';
+import React, { useState } from 'react';
+import {
+  Field,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Switch
+} from '$components/ui';
 import type { ProviderCapabilities } from '$dns/capabilities';
 import {
   emptyRecordData,
@@ -16,10 +23,10 @@ import { GlobalMessage } from '$utils/message';
 interface FormValues {
   host: string;
   recordType: RecordType;
-  line?: string;
-  ttl: number;
-  autoTTL?: boolean;
-  proxied?: boolean;
+  line: string;
+  ttl: number | '';
+  autoTTL: boolean;
+  proxied: boolean;
   [key: string]: string | number | boolean | undefined;
 }
 
@@ -48,11 +55,6 @@ const RecordFormModal: React.FC<Props> = ({
   onCancel,
   onSubmit
 }) => {
-  const [form] = Form.useForm<FormValues>();
-  const recordType =
-    (Form.useWatch('recordType', form) as RecordType | undefined) ?? 'A';
-  const autoTTL = Boolean(Form.useWatch('autoTTL', form));
-
   const ttlRange = capabilities.ttlRange;
   const ttlMin = ttlRange?.min ?? 1;
   const ttlMax = ttlRange?.max ?? 604800;
@@ -63,11 +65,10 @@ const RecordFormModal: React.FC<Props> = ({
       ? defaultTTL
       : ttlMin;
 
-  useEffect(() => {
-    if (!visible) return;
+  const buildInitialValues = (): FormValues => {
     if (initialRecord) {
       const isAuto = allowAutoTTL && initialRecord.ttl === 0;
-      form.setFieldsValue({
+      return {
         host: relativeRecordName(initialRecord.name, zoneName),
         recordType: initialRecord.type,
         line: initialRecord.line || '默认',
@@ -75,40 +76,105 @@ const RecordFormModal: React.FC<Props> = ({
         autoTTL: isAuto,
         proxied: initialRecord.proxied ?? false,
         ...recordDataToForm(initialRecord.data)
-      } as FormValues);
-    } else {
-      form.setFieldsValue({
-        host: initialHost || '@',
-        recordType: 'A',
-        line: '默认',
-        ttl: suggestedTTL,
-        autoTTL: false,
-        proxied: false,
-        ...recordDataToForm(emptyRecordData('A'))
-      } as FormValues);
+      };
     }
-  }, [
-    visible,
-    initialRecord,
-    initialHost,
-    suggestedTTL,
-    allowAutoTTL,
-    zoneName,
-    form
-  ]);
+    return {
+      host: initialHost || '@',
+      recordType: 'A',
+      line: '默认',
+      ttl: suggestedTTL,
+      autoTTL: false,
+      proxied: false,
+      ...recordDataToForm(emptyRecordData('A'))
+    };
+  };
 
+  const [values, setValues] = useState<FormValues>(buildInitialValues);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const recordType = values.recordType ?? 'A';
+  const autoTTL = Boolean(values.autoTTL);
   const fields = recordFieldsForType(recordType);
 
+  const setField = (
+    key: string,
+    value: string | number | boolean | undefined
+  ) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    if (errors[key]) {
+      setErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const handleTypeChange = (nextType: string) => {
+    const type = nextType as RecordType;
+    setValues((prev) => ({
+      ...prev,
+      recordType: type,
+      ...recordDataToForm(emptyRecordData(type))
+    }));
+    setErrors({});
+  };
+
+  const handleAutoTTLChange = (checked: boolean) => {
+    setValues((prev) => ({
+      ...prev,
+      autoTTL: checked,
+      ttl: checked ? 0 : suggestedTTL
+    }));
+    setErrors((prev) => {
+      if (!prev.ttl) return prev;
+      const next = { ...prev };
+      delete next.ttl;
+      return next;
+    });
+  };
+
   const handleSubmit = async () => {
-    const values = await form.validate();
-    const host = String(values.host || '@').trim();
+    if (loading) return;
+
+    const nextErrors: Record<string, string> = {};
+    const host = String(values.host ?? '').trim();
+    if (!host) nextErrors.host = '请输入主机记录';
+
+    if (capabilities.supportsRecordLine) {
+      if (!String(values.line ?? '').trim()) nextErrors.line = '请输入线路';
+    }
+
+    for (const field of fields) {
+      const raw = values[field.key];
+      const text = raw === undefined || raw === null ? '' : String(raw).trim();
+      if (field.required && text === '') {
+        nextErrors[field.key] = `请输入${field.label}`;
+      } else if (field.isNumber && text !== '' && !Number.isFinite(Number(text))) {
+        nextErrors[field.key] = `${field.label}必须是数字`;
+      }
+    }
+
+    if (!autoTTL) {
+      const ttl = Number(values.ttl);
+      if (!Number.isFinite(ttl) || ttl < ttlMin || ttl > ttlMax) {
+        nextErrors.ttl = `TTL 需在 ${ttlMin} - ${ttlMax} 之间`;
+      }
+    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     const input: CreateRecordInput = {
       name: normalizeRecordName(host, zoneName),
-      type: values.recordType,
+      type: recordType,
       ttl: autoTTL ? 0 : Number(values.ttl),
-      data: recordDataFromForm(values.recordType, values),
-      ...(capabilities.supportsRecordLine ? { line: values.line || '默认' } : {}),
-      ...(capabilities.canToggleProxied && proxiableTypes.includes(values.recordType)
+      data: recordDataFromForm(recordType, values),
+      ...(capabilities.supportsRecordLine
+        ? { line: String(values.line || '默认').trim() || '默认' }
+        : {}),
+      ...(capabilities.canToggleProxied &&
+      proxiableTypes.includes(recordType)
         ? { proxied: Boolean(values.proxied) }
         : {})
     };
@@ -127,76 +193,121 @@ const RecordFormModal: React.FC<Props> = ({
       onOk={handleSubmit}
       confirmLoading={loading}
       onCancel={onCancel}
+      maskClosable={false}
     >
-      <Form
-        form={form}
-        disabled={loading}
-        labelCol={{ span: 4, style: { flexBasis: 90 } }}
-        wrapperCol={{ span: 20, style: { flexBasis: 'calc(100% - 90px)' } }}
-        onValuesChange={(changed) => {
-          if (changed.recordType) {
-            const type = changed.recordType as RecordType;
-            form.setFieldsValue(recordDataToForm(emptyRecordData(type)));
-          }
-          if (changed.autoTTL !== undefined) {
-            form.setFieldsValue({
-              ttl: Boolean(changed.autoTTL) ? 0 : suggestedTTL
-            });
-          }
-        }}
+      <Field
+        label='主机记录'
+        required
+        layout='horizontal'
+        error={errors.host}
       >
-        <Form.Item label='主机记录' field='host' rules={[{ required: true }]}>
-          <Input placeholder='如 www、@ 或 a.b' />
-        </Form.Item>
-        <Form.Item label='记录类型' field='recordType' rules={[{ required: true }]}>
-          <Select options={[...capabilities.supportedRecordTypes]} />
-        </Form.Item>
-        {capabilities.supportsRecordLine && (
-          <Form.Item label='线路' field='line' rules={[{ required: true }]}>
-            <Select
-              allowCreate
-              options={(capabilities.recordLines ?? ['默认']).map((line) => ({
-                label: line,
-                value: line
-              }))}
-            />
-          </Form.Item>
-        )}
-        {fields.map((field) => (
-          <Form.Item
-            key={field.key}
-            label={field.label}
-            field={field.key}
-            rules={field.required ? [{ required: true }] : undefined}
-          >
-            {field.isNumber ? (
-              <InputNumber precision={0} hideControl />
-            ) : (
-              <Input placeholder={field.placeholder || ''} />
-            )}
-          </Form.Item>
-        ))}
-        {allowAutoTTL && (
-          <Form.Item label='自动 TTL' field='autoTTL' triggerPropName='checked'>
-            <Switch />
-          </Form.Item>
-        )}
-        {!autoTTL && (
-          <Form.Item label='TTL' field='ttl' rules={[{ required: true }]}>
+        <Input
+          placeholder='如 www、@ 或 a.b'
+          value={String(values.host ?? '')}
+          disabled={loading}
+          invalid={Boolean(errors.host)}
+          onValueChange={(value) => setField('host', value)}
+        />
+      </Field>
+      <Field
+        label='记录类型'
+        required
+        layout='horizontal'
+        error={errors.recordType}
+      >
+        <Select
+          value={recordType}
+          disabled={loading}
+          options={capabilities.supportedRecordTypes.map((type) => ({
+            label: type,
+            value: type
+          }))}
+          onChange={handleTypeChange}
+        />
+      </Field>
+      {capabilities.supportsRecordLine && (
+        <Field
+          label='线路'
+          required
+          layout='horizontal'
+          error={errors.line}
+        >
+          <Select
+            value={String(values.line ?? '默认')}
+            disabled={loading}
+            allowCreate
+            options={(capabilities.recordLines ?? ['默认']).map((line) => ({
+              label: line,
+              value: line
+            }))}
+            onChange={(value) => setField('line', value)}
+          />
+        </Field>
+      )}
+      {fields.map((field) => (
+        <Field
+          key={field.key}
+          label={field.label}
+          required={field.required}
+          layout='horizontal'
+          error={errors[field.key]}
+        >
+          {field.isNumber ? (
             <InputNumber
-              precision={0}
-              hideControl
-              min={ttlMin}
-              max={ttlMax}
+              value={
+                typeof values[field.key] === 'number'
+                  ? (values[field.key] as number)
+                  : null
+              }
+              disabled={loading}
+              invalid={Boolean(errors[field.key])}
+              onValueChange={(value) =>
+                setField(field.key, value === null ? '' : value)
+              }
             />
-          </Form.Item>
-        )}
-        {capabilities.canToggleProxied && proxiableTypes.includes(recordType) && (
-          <Form.Item label='CDN 代理' field='proxied' triggerPropName='checked'>
-            <Switch />
-          </Form.Item>
-        )}
-      </Form>
+          ) : (
+            <Input
+              placeholder={field.placeholder || ''}
+              value={String(values[field.key] ?? '')}
+              disabled={loading}
+              invalid={Boolean(errors[field.key])}
+              onValueChange={(value) => setField(field.key, value)}
+            />
+          )}
+        </Field>
+      ))}
+      {allowAutoTTL && (
+        <Field label='自动 TTL' layout='horizontal'>
+          <Switch
+            checked={autoTTL}
+            disabled={loading}
+            onChange={handleAutoTTLChange}
+          />
+        </Field>
+      )}
+      {!autoTTL && (
+        <Field label='TTL' required layout='horizontal' error={errors.ttl}>
+          <InputNumber
+            value={
+              typeof values.ttl === 'number' ? values.ttl : null
+            }
+            min={ttlMin}
+            max={ttlMax}
+            disabled={loading}
+            invalid={Boolean(errors.ttl)}
+            onValueChange={(value) => setField('ttl', value ?? '')}
+          />
+        </Field>
+      )}
+      {capabilities.canToggleProxied && proxiableTypes.includes(recordType) && (
+        <Field label='CDN 代理' layout='horizontal'>
+          <Switch
+            checked={Boolean(values.proxied)}
+            disabled={loading}
+            onChange={(checked) => setField('proxied', checked)}
+          />
+        </Field>
+      )}
     </Modal>
   );
 };
