@@ -12,12 +12,14 @@ pnpm lint         # 代码检查
 pnpm build        # tsc 类型检查 + 生产构建
 ```
 
-部署时只需在反向代理上转发两条路径：
+使用 **hash 路由**，生产构建默认部署在 `/newpod/` 子目录（`VITE_BASE` 可覆盖），静态资源与 API 前缀均基于 `import.meta.env.BASE_URL` 生成，因此 `/newpod` 与 `/newpod/` 均可直接访问并自动补齐尾斜杠。
 
-| 前端请求前缀 | 上游 |
+部署时只需在反向代理上转发两条路径（开发模式下为 `/api`、`/cloudflare-api`）：
+
+| 前端请求前缀（生产） | 上游 |
 | --- | --- |
-| `/api` | `https://dnspod.tencentcloudapi.com/`（需保留 Host 头） |
-| `/cloudflare-api` | `https://api.cloudflare.com/client/v4/` |
+| `/newpod/api` | `https://dnspod.tencentcloudapi.com/`（需保留 Host 头） |
+| `/newpod/cloudflare-api` | `https://api.cloudflare.com/client/v4/` |
 
 > 凭据只保存在浏览器本地（localforage），不经过自建后端。请按最小权限原则创建 API 密钥。
 

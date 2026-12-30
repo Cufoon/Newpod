@@ -10,7 +10,7 @@ import type {
   CloudflareZoneDTO
 } from './types';
 
-const API_BASE = './cloudflare-api';
+const API_BASE = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/cloudflare-api`;
 
 interface AxiosFailure {
   message?: string;

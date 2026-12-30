@@ -8,7 +8,7 @@ const ENDPOINT = 'dnspod.tencentcloudapi.com';
 const SERVICE = 'dnspod';
 const REGION = 'ap-guangzhou';
 const VERSION = '2021-03-23';
-const API_BASE = './api';
+const API_BASE = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/api`;
 
 interface TencentErrorBody {
   Response?: {

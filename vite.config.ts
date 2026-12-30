@@ -17,13 +17,15 @@ function createProxyAgent(proxyUrl: string | URL) {
   });
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const useProxy = env.USE_LOCAL_PROXY === 'true';
   const proxyUrl = env.PROXY_URL || '';
+  // 生产部署在 /newpod/ 子目录；配合 hash 路由使用绝对路径避免无尾斜杠时资源 404
+  const base = process.env.VITE_BASE || env.VITE_BASE || (command === 'build' ? '/newpod/' : '/');
 
   return {
-    base: './',
+    base,
     plugins: [react(), vitePluginForArco({ style: 'css' })],
     resolve: {
       alias: {
