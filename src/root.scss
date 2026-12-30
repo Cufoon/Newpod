@@ -1,7 +1,84 @@
-// fix antd some ex styles
-.custom-antd-message-style {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+// 全局轻量提示（React 19 兼容，不依赖 Arco 命令式 Message）
+.np-toast-stack {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.np-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(480px, calc(100vw - 32px));
+  padding: 10px 16px;
   border-radius: 12px;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid rgba(20, 26, 38, 0.06);
+  box-shadow: 0 8px 28px rgba(20, 40, 80, 0.12);
+  color: rgba(20, 26, 38, 0.86);
+  font-size: 14px;
+  line-height: 1.45;
+  animation: npToastIn 180ms ease-out;
+  pointer-events: auto;
+}
+
+.np-toast-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.np-toast-success .np-toast-icon {
+  color: #00b42a;
+}
+
+.np-toast-error .np-toast-icon {
+  color: #f53f3f;
+}
+
+.np-toast-warning .np-toast-icon {
+  color: #ff7d00;
+}
+
+.np-toast-info .np-toast-icon,
+.np-toast-loading .np-toast-icon {
+  color: #165dff;
+}
+
+.np-toast-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: npToastSpin 700ms linear infinite;
+}
+
+@keyframes npToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes npToastSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 // fix arco ex styles

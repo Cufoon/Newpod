@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { v4 as uuidV4 } from 'uuid';
-import { Button, Form, Input, Radio, Typography } from '@arco-design/web-react';
-import { IconLock, IconTag, IconUser } from '@arco-design/web-react/icon';
+import { Button, Form, Input, Typography } from '@arco-design/web-react';
+import { IconArrowLeft, IconCheck, IconLock, IconTag, IconUser } from '@arco-design/web-react/icon';
 import Footer from '$components/footer';
 import {
   addAccount,
-  createProviderForAccount,
   getCurrentAccount,
   setCurrentAccountWithoutStore,
   type Account
 } from '$dns/account';
 import { listProviderDescriptors } from '$dns/registry';
-import type { CredentialValues } from '$dns/provider';
-import { createMessageLoading, GlobalMessage } from '$utils/message';
+import type { CredentialValues, ProviderDescriptor } from '$dns/provider';
+import { createMessageLoading } from '$utils/message';
 import { delay, getRandomStr } from '$utils/util';
 import styles from './index.module.scss';
 
@@ -24,150 +23,233 @@ interface UserFormData {
   [key: string]: string;
 }
 
+interface CredentialFormProps {
+  descriptor: ProviderDescriptor;
+  submitting: boolean;
+  onSubmit: (values: UserFormData) => Promise<void>;
+}
+
+/** 按供应商 key 挂载，切换供应商时整个表单重建，彻底避免旧字段值/校验状态残留 */
+const CredentialForm: React.FC<CredentialFormProps> = ({
+  descriptor,
+  submitting,
+  onSubmit
+}) => {
+  const [form] = Form.useForm<UserFormData>();
+
+  return (
+    <Form
+      form={form}
+      className={styles.form}
+      size='large'
+      layout='vertical'
+      onSubmit={onSubmit}
+    >
+      <div className={styles.sectionTitle}>账户信息</div>
+      <Form.Item field='userMark' className={styles.formItem}>
+        <Input
+          prefix={<IconTag />}
+          allowClear
+          className={styles.formInput}
+          placeholder='账户备注（可留空，自动随机生成）'
+        />
+      </Form.Item>
+
+      <div className={styles.sectionTitle}>{descriptor.name} 凭证</div>
+      {descriptor.credentialFields.map((field) => {
+        const isPassword = field.inputType === 'password';
+        return (
+          <Form.Item
+            key={field.key}
+            field={field.key}
+            label={field.label}
+            rules={
+              field.required
+                ? [{ required: true, message: `请输入${field.label}` }]
+                : undefined
+            }
+            className={styles.formItem}
+            extra={field.help}
+          >
+            {isPassword ? (
+              <Input.Password
+                prefix={<IconLock />}
+                allowClear
+                autoComplete='new-password'
+                className={styles.formInput}
+                placeholder={field.placeholder || field.label}
+              />
+            ) : (
+              <Input
+                prefix={<IconUser />}
+                allowClear
+                autoComplete='off'
+                className={styles.formInput}
+                placeholder={field.placeholder || field.label}
+              />
+            )}
+          </Form.Item>
+        );
+      })}
+
+      <Form.Item className={styles.submitItem}>
+        <Button
+          type='primary'
+          htmlType='submit'
+          long
+          loading={submitting}
+          disabled={submitting}
+          className={styles.formSubmit}
+        >
+          {submitting ? '正在验证凭证...' : '添加并登录'}
+        </Button>
+      </Form.Item>
+    </Form>
+  );
+};
+
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
-  const [form] = Form.useForm<UserFormData>();
   const [providerId, setProviderId] = useState<string>(descriptors[0]?.id ?? '');
+  const [submitting, setSubmitting] = useState(false);
+  const [hasAccount, setHasAccount] = useState(false);
 
   const descriptor =
     descriptors.find((item) => item.id === providerId) ?? descriptors[0];
 
-  const handleProviderChange = (value: string) => {
-    setProviderId(value);
-    form.resetFields();
-  };
+  useEffect(() => {
+    let living = true;
+    (async () => {
+      const currentAccount = await getCurrentAccount();
+      if (living) setHasAccount(Boolean(currentAccount));
+    })();
+    return () => {
+      living = false;
+    };
+  }, []);
 
   const onFinish = async (values: UserFormData) => {
-    if (!descriptor) return;
-    const msl = createMessageLoading();
-    msl.loading('检测中');
+    if (!descriptor || submitting) return;
 
     const credentials: CredentialValues = {};
     for (const field of descriptor.credentialFields) {
-      credentials[field.key] = String(values[field.key] ?? '').trim();
+      const value = String(values[field.key] ?? '').trim();
+      if (field.required && !value) return;
+      credentials[field.key] = value;
     }
+
+    setSubmitting(true);
+    const msl = createMessageLoading(300);
+    msl.loading('检测中');
 
     const newAccount: Account = {
       localId: uuidV4(),
       providerId: descriptor.id,
-      label: values.userMark || getRandomStr(5),
+      label: String(values.userMark ?? '').trim() || getRandomStr(5),
       credentials,
       createdAt: new Date().toISOString()
     };
 
-    setCurrentAccountWithoutStore(newAccount);
-    const provider = createProviderForAccount(newAccount);
-    const res = await provider.listZones();
-    if (!res.ok) {
-      msl.error(
-        res.error.kind === 'auth'
-          ? `凭证验证失败: ${res.error.message}`
-          : `连接失败: ${res.error.message}`
-      );
-      return;
-    }
+    try {
+      // 先用待验证账户发起只读请求，验证通过前不改动当前登录态
+      const provider = descriptor.create(credentials);
+      const res = await provider.listZones();
+      if (!res.ok) {
+        msl.error(
+          res.error.kind === 'auth'
+            ? `凭证验证失败：${res.error.message}`
+            : `连接失败：${res.error.message}`
+        );
+        return;
+      }
 
-    const isAdded = await addAccount(newAccount);
-    if (isAdded) {
+      const isAdded = await addAccount(newAccount);
+      if (!isAdded) {
+        msl.error('保存账户失败，请检查浏览器存储权限');
+        return;
+      }
+      setCurrentAccountWithoutStore(newAccount);
+      setHasAccount(true);
       msl.success('配置成功！');
       await delay(500);
       msl.hide();
-      navigate('/');
-      return;
+      navigate('/', { replace: true });
+    } catch (error) {
+      msl.error(`验证异常：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setSubmitting(false);
     }
-    msl.error('配置错误');
   };
-
-  useEffect(() => {
-    (async () => {
-      const currentAccount = await getCurrentAccount();
-      if (currentAccount) {
-        GlobalMessage.info('你本地已有账户');
-        navigate('/');
-      }
-    })();
-  }, [navigate]);
 
   return (
     <div className={styles.main}>
       <div className={styles.content}>
         <div className={styles.titleLine}>
-          <div className={styles.icon} />
+          <img
+            className={styles.icon}
+            src={`${import.meta.env.BASE_URL}logo.webp`}
+            alt='DNS Panel'
+          />
           <div className={styles.title}>DNS Panel</div>
         </div>
         <div className={styles.titleHint}>统一管理你的多供应商域名解析</div>
-        <Form
-          form={form}
-          className={styles.form}
-          size='large'
-          layout='vertical'
-          onSubmit={onFinish}
-        >
-          <Form.Item field='userMark' className={styles.formItem}>
-            <Input
-              prefix={<IconTag />}
-              className={styles.formInput}
-              placeholder='账户备注(为空则随机生成)'
-            />
-          </Form.Item>
-          <Form.Item
-            field='provider'
-            initialValue={providerId}
-            className={styles.formItem}
+
+        {hasAccount && (
+          <Button
+            type='text'
+            size='small'
+            icon={<IconArrowLeft />}
+            className={styles.backLink}
+            onClick={() => navigate('/', { replace: true })}
           >
-            <Radio.Group
-              className={styles.formInput}
-              onChange={(value) => handleProviderChange(String(value))}
-            >
-              {descriptors.map((item) => (
-                <Radio key={item.id} value={item.id}>
-                  {item.name}
-                </Radio>
-              ))}
-            </Radio.Group>
-          </Form.Item>
+            已有账户，返回首页
+          </Button>
+        )}
+
+        <div className={styles.card}>
+          <div className={styles.sectionTitle}>选择供应商</div>
+          <div
+            className={styles.providerGrid}
+            role='radiogroup'
+            aria-label='选择 DNS 供应商'
+          >
+            {descriptors.map((item) => {
+              const active = item.id === providerId;
+              return (
+                <button
+                  type='button'
+                  key={item.id}
+                  role='radio'
+                  aria-checked={active}
+                  disabled={submitting}
+                  className={`${styles.providerCard} ${active ? styles.providerCardActive : ''}`}
+                  onClick={() => setProviderId(item.id)}
+                >
+                  <div className={styles.providerCardTop}>
+                    <span className={styles.providerName}>{item.name}</span>
+                    {active && <IconCheck className={styles.providerCheck} />}
+                  </div>
+                  <Typography.Text type='secondary' className={styles.providerDesc}>
+                    {item.description}
+                  </Typography.Text>
+                </button>
+              );
+            })}
+          </div>
+
           {descriptor && (
-            <div className={styles.formItem}>
-              <Typography.Text type='secondary'>
-                {descriptor.description}
-              </Typography.Text>
-            </div>
+            <CredentialForm
+              key={descriptor.id}
+              descriptor={descriptor}
+              submitting={submitting}
+              onSubmit={onFinish}
+            />
           )}
-          {descriptor?.credentialFields.map((field) => (
-            <Form.Item
-              key={field.key}
-              field={field.key}
-              rules={
-                field.required
-                  ? [{ required: true, message: `请输入${field.label}!` }]
-                  : undefined
-              }
-              className={styles.formItem}
-              extra={field.help}
-            >
-              <Input
-                prefix={
-                  field.inputType === 'password' ? <IconLock /> : <IconUser />
-                }
-                autoComplete={
-                  field.inputType === 'password' ? 'off' : 'username'
-                }
-                className={styles.formInput}
-                type={field.inputType === 'password' ? 'password' : 'text'}
-                placeholder={field.placeholder || field.label}
-              />
-            </Form.Item>
-          ))}
-          <Form.Item className={styles.formItem}>
-            <Button
-              type='primary'
-              htmlType='submit'
-              className={styles.formSubmit}
-            >
-              登录
-            </Button>
-          </Form.Item>
-        </Form>
+        </div>
+
+        <div className={styles.securityNote}>
+          凭证仅在浏览器本地用于签名与存储，转发服务不保存密钥
+        </div>
       </div>
       <Footer middle />
     </div>
