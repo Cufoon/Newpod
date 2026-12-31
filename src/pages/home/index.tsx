@@ -26,9 +26,9 @@ const ZoneFavicon: React.FC<{ domain: string }> = ({ domain }) => {
     return (
       <img
         className={styles.homeDomainLogo}
-        width={32}
-        height={32}
-        style={{ background: '#000', borderRadius: '100%' }}
+        width={36}
+        height={36}
+        style={{ background: '#0f172a', borderColor: '#0f172a', padding: 2 }}
         src={`${import.meta.env.BASE_URL}favicon-32x32.png`}
         alt='favicon'
       />
@@ -37,11 +37,14 @@ const ZoneFavicon: React.FC<{ domain: string }> = ({ domain }) => {
   return (
     <img
       className={styles.homeDomainLogo}
-      width={32}
-      height={32}
+      width={36}
+      height={36}
       src={`https://${domain}/favicon.ico`}
       alt=''
       onError={() => setFailed(true)}
+      onLoad={(event) => {
+        if (event.currentTarget.naturalWidth === 0) setFailed(true);
+      }}
     />
   );
 };

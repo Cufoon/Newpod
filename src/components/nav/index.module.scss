@@ -1,14 +1,15 @@
-$border-radius-size: 12px;
-
 .app {
   &-header {
     flex: 0 0 auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    height: 48px;
-    margin: 5px 8px;
-    border-radius: $border-radius-size;
+    height: 56px;
+    margin: 12px 16px 8px;
+    border: 1px solid var(--np-border);
+    border-radius: var(--np-radius);
+    background: var(--np-surface);
+    box-shadow: var(--np-shadow-sm);
 
     &-container {
       width: 100%;
@@ -16,38 +17,44 @@ $border-radius-size: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      color: rgb(61, 61, 61);
-      line-height: 32px;
+      color: var(--np-text);
       font-size: 16px;
-      border-radius: 12px;
+      font-weight: 600;
       user-select: none;
     }
 
     &-logo {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
-      height: 100%;
-      padding: 0 16px;
-      //background-image: linear-gradient(315deg, rgb(0, 147, 233) 0%, rgb(157, 213, 204) 100%);
-      border-radius: $border-radius-size;
+      height: 40px;
+      margin-left: 8px;
+      padding: 0 14px;
+      border-radius: 9px;
+      letter-spacing: -0.2px;
       user-select: none;
       cursor: pointer;
+      transition: color 150ms ease, background-color 150ms ease;
 
       &:hover {
-        background: rgb(255, 255, 255);
-        box-shadow: 0 8px 12px rgb(235, 237, 240);
+        color: var(--np-brand);
+        background: var(--np-brand-tint);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--np-brand-ring);
       }
     }
 
     &-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 10px;
+      padding-right: 8px;
     }
 
     &-accounts {
-      width: 240px;
+      width: 220px;
     }
 
     &-account {
@@ -55,13 +62,21 @@ $border-radius-size: 12px;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        max-width: 200px;
-        padding: 4px 10px;
+        max-width: 220px;
+        height: 30px;
+        padding: 0 12px;
+        border: 1px solid var(--np-border);
         border-radius: 999px;
-        background: #fff;
-        color: rgb(61, 61, 61);
+        background: var(--np-surface-subtle);
+        color: var(--np-text-secondary);
         font-size: 13px;
-        line-height: 20px;
+        line-height: 1;
+        transition: border-color 150ms ease, color 150ms ease;
+
+        &:hover {
+          border-color: #b7cbff;
+          color: var(--np-brand);
+        }
 
         span {
           overflow: hidden;
@@ -83,8 +98,13 @@ $border-radius-size: 12px;
         gap: 12px;
         padding: 10px 12px;
         border-radius: 10px;
-        background: #f7f8fa;
-        border: 1px solid #eef0f4;
+        background: var(--np-surface-subtle);
+        border: 1px solid var(--np-border);
+        transition: border-color 150ms ease;
+
+        &:hover {
+          border-color: #c7d9ff;
+        }
       }
 
       &-info {
@@ -98,7 +118,7 @@ $border-radius-size: 12px;
         gap: 8px;
         font-size: 14px;
         font-weight: 600;
-        color: rgb(20, 26, 38);
+        color: var(--np-text);
 
         span:first-child {
           overflow: hidden;
@@ -109,51 +129,62 @@ $border-radius-size: 12px;
 
       &-current {
         flex-shrink: 0;
-        padding: 1px 6px;
+        padding: 2px 7px;
         border-radius: 999px;
-        background: #e8f1ff;
-        color: #165dff;
+        background: var(--np-brand-soft);
+        color: var(--np-brand);
         font-size: 11px;
-        font-weight: 500;
-        line-height: 18px;
+        font-weight: 600;
+        line-height: 16px;
       }
 
       &-meta {
         margin-top: 2px;
         font-size: 12px;
-        color: rgba(20, 26, 38, 0.5);
+        color: var(--np-text-muted);
       }
 
       &-empty {
-        padding: 16px;
+        padding: 18px;
         text-align: center;
         font-size: 13px;
-        color: rgba(20, 26, 38, 0.45);
-        background: #f7f8fa;
+        color: var(--np-text-muted);
+        background: var(--np-surface-subtle);
+        border: 1px dashed var(--np-border-strong);
         border-radius: 10px;
       }
 
       &-hint {
         margin-top: 10px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        background: var(--np-brand-tint);
         font-size: 12px;
         line-height: 1.5;
-        color: rgba(20, 26, 38, 0.5);
+        color: var(--np-text-secondary);
       }
     }
 
     &-setting {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      height: 100%;
-      padding: 0 16px;
-      border-radius: $border-radius-size;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      color: var(--np-text-secondary);
       user-select: none;
       cursor: pointer;
+      transition: color 150ms ease, background-color 150ms ease;
 
       &:hover {
-        background: rgb(255, 255, 255);
-        box-shadow: 0 8px 12px rgb(235, 237, 240);
+        color: var(--np-brand);
+        background: var(--np-brand-tint);
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 3px var(--np-brand-ring);
       }
     }
 
@@ -174,9 +205,36 @@ $border-radius-size: 12px;
           margin-bottom: 10px;
           font-size: 13px;
           font-weight: 600;
-          color: rgba(20, 26, 38, 0.75);
+          color: var(--np-text-secondary);
         }
       }
+    }
+  }
+}
+
+@media screen and (max-width: 576px) {
+  .app-header {
+    height: 52px;
+    margin: 8px 8px 6px;
+
+    &-logo {
+      font-size: 15px;
+      margin-left: 4px;
+      padding: 0 10px;
+    }
+
+    &-right {
+      gap: 6px;
+      padding-right: 4px;
+    }
+
+    &-accounts {
+      width: 150px;
+    }
+
+    &-account-badge {
+      max-width: 120px;
+      padding: 0 9px;
     }
   }
 }

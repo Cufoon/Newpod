@@ -5,20 +5,21 @@
   width: 100%;
   box-sizing: border-box;
   padding: 0 12px;
-  border: 1px solid #d9dee8;
-  border-radius: 10px;
-  background: #fff;
-  color: rgba(20, 26, 38, 0.88);
+  border: 1px solid var(--np-border);
+  border-radius: var(--np-radius-sm);
+  background: var(--np-surface);
+  color: var(--np-text);
+  box-shadow: var(--np-shadow-sm);
   transition: border-color 150ms ease, box-shadow 150ms ease,
     background-color 150ms ease;
 
   &:hover:not(.disabled) {
-    border-color: #b7cbff;
+    border-color: var(--np-border-strong);
   }
 
   &:focus-within:not(.disabled) {
-    border-color: #165dff;
-    box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+    border-color: var(--np-brand);
+    box-shadow: 0 0 0 3px var(--np-brand-ring);
   }
 }
 
@@ -34,17 +35,18 @@
 }
 
 .invalid {
-  border-color: #f53f3f;
+  border-color: var(--np-danger);
 
   &:focus-within:not(.disabled) {
-    border-color: #f53f3f;
+    border-color: var(--np-danger);
     box-shadow: 0 0 0 3px rgba(245, 63, 63, 0.12);
   }
 }
 
 .disabled {
-  background: #f7f8fa;
-  color: rgba(20, 26, 38, 0.4);
+  background: var(--np-surface-subtle);
+  color: var(--np-text-muted);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
@@ -54,7 +56,7 @@
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  color: rgba(20, 26, 38, 0.38);
+  color: var(--np-text-muted);
   font-size: 15px;
 }
 
@@ -71,7 +73,8 @@
   font-size: inherit;
 
   &::placeholder {
-    color: rgba(20, 26, 38, 0.32);
+    color: var(--np-text-muted);
+    opacity: 0.75;
   }
 
   &::-ms-reveal,
@@ -86,15 +89,21 @@
 
 .action {
   appearance: none;
-  padding: 2px;
+  padding: 3px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 
   &:hover {
-    color: rgba(20, 26, 38, 0.72);
-    background: rgba(20, 26, 38, 0.05);
+    color: var(--np-text);
+    background: rgba(20, 32, 60, 0.06);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--np-brand-ring);
   }
 }
 

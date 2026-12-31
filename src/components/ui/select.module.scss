@@ -6,10 +6,11 @@
   width: 100%;
   box-sizing: border-box;
   padding: 0 10px 0 12px;
-  border: 1px solid #d9dee8;
-  border-radius: 10px;
-  background: #fff;
-  color: rgba(20, 26, 38, 0.88);
+  border: 1px solid var(--np-border);
+  border-radius: var(--np-radius-sm);
+  background: var(--np-surface);
+  color: var(--np-text);
+  box-shadow: var(--np-shadow-sm);
   font-family: inherit;
   font-size: 14px;
   text-align: left;
@@ -17,18 +18,19 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 
   &:hover:not(:disabled) {
-    border-color: #b7cbff;
+    border-color: var(--np-border-strong);
   }
 
   &:focus-visible {
     outline: none;
-    border-color: #165dff;
-    box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+    border-color: var(--np-brand);
+    box-shadow: 0 0 0 3px var(--np-brand-ring);
   }
 
   &:disabled {
-    background: #f7f8fa;
-    color: rgba(20, 26, 38, 0.4);
+    background: var(--np-surface-subtle);
+    color: var(--np-text-muted);
+    box-shadow: none;
     cursor: not-allowed;
   }
 }
@@ -40,16 +42,18 @@
 .small {
   height: 30px;
   font-size: 13px;
-  border-radius: 8px;
+  padding: 0 8px 0 10px;
+  border-radius: 7px;
 }
 
 .open {
-  border-color: #165dff;
-  box-shadow: 0 0 0 3px rgba(22, 93, 255, 0.12);
+  border-color: var(--np-brand);
+  box-shadow: 0 0 0 3px var(--np-brand-ring);
 }
 
 .placeholder {
-  color: rgba(20, 26, 38, 0.32);
+  color: var(--np-text-muted);
+  opacity: 0.75;
 }
 
 .value {
@@ -61,7 +65,7 @@
 .arrow {
   display: inline-flex;
   flex-shrink: 0;
-  color: rgba(20, 26, 38, 0.38);
+  color: var(--np-text-muted);
   font-size: 14px;
   transition: transform 150ms ease;
 }
@@ -75,10 +79,11 @@
   z-index: 2600;
   box-sizing: border-box;
   padding: 6px;
-  border: 1px solid rgba(20, 26, 38, 0.06);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 10px 32px rgba(20, 40, 80, 0.16);
+  border: 1px solid var(--np-border);
+  border-radius: var(--np-radius);
+  background: var(--np-surface);
+  box-shadow: var(--np-shadow-md);
+  animation: npSelectIn 140ms ease-out;
 }
 
 .search {
@@ -87,14 +92,22 @@
   height: 32px;
   margin-bottom: 4px;
   padding: 0 10px;
-  border: 1px solid #e6eaf2;
-  border-radius: 8px;
+  border: 1px solid var(--np-border);
+  border-radius: 7px;
   outline: none;
+  background: var(--np-surface-subtle);
   font-family: inherit;
   font-size: 13px;
+  color: var(--np-text);
+
+  &::placeholder {
+    color: var(--np-text-muted);
+  }
 
   &:focus {
-    border-color: #165dff;
+    border-color: var(--np-brand);
+    background: var(--np-surface);
+    box-shadow: 0 0 0 3px var(--np-brand-ring);
   }
 }
 
@@ -112,25 +125,32 @@
   justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 7px;
   font-size: 14px;
-  color: rgba(20, 26, 38, 0.82);
+  color: var(--np-text-secondary);
   cursor: pointer;
   user-select: none;
+  transition: background-color 120ms ease, color 120ms ease;
 
   &:hover {
-    background: #f2f6ff;
+    background: var(--np-surface-subtle);
+    color: var(--np-text);
   }
 }
 
 .optionSelected {
-  background: #f0f5ff;
-  color: #165dff;
+  background: var(--np-brand-soft);
+  color: var(--np-brand);
   font-weight: 500;
+
+  &:hover {
+    background: var(--np-brand-soft);
+    color: var(--np-brand);
+  }
 }
 
 .optionCreate {
-  color: #165dff;
+  color: var(--np-brand);
 }
 
 .check {
@@ -140,8 +160,20 @@
 }
 
 .empty {
-  padding: 10px;
+  padding: 12px 10px;
   text-align: center;
   font-size: 13px;
-  color: rgba(20, 26, 38, 0.4);
+  color: var(--np-text-muted);
+}
+
+@keyframes npSelectIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

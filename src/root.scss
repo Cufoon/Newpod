@@ -1,3 +1,40 @@
+// 设计令牌：统一色彩、圆角、阴影与字体
+:root {
+  --np-brand: #165dff;
+  --np-brand-hover: #0e4feb;
+  --np-brand-soft: #eef4ff;
+  --np-brand-tint: #f5f8ff;
+  --np-brand-ring: rgba(22, 93, 255, 0.14);
+
+  --np-text: #1a2233;
+  --np-text-secondary: #5c687c;
+  --np-text-muted: #8b97a9;
+  --np-border: #e4e9f2;
+  --np-border-strong: #c8d2e3;
+
+  --np-surface: #ffffff;
+  --np-surface-subtle: #f7f9fc;
+  --np-canvas: #f3f5f9;
+
+  --np-success: #18a058;
+  --np-warning: #e8912d;
+  --np-danger: #f53f3f;
+  --np-danger-hover: #d92626;
+  --np-danger-soft: #fff2f2;
+
+  --np-radius-sm: 8px;
+  --np-radius: 12px;
+  --np-radius-lg: 18px;
+
+  --np-shadow-sm: 0 1px 3px rgba(20, 32, 60, 0.05);
+  --np-shadow-md: 0 8px 24px rgba(20, 40, 80, 0.09);
+  --np-shadow-lg: 0 24px 60px rgba(15, 35, 70, 0.2);
+
+  --np-font: 'MiSans', 'SF Pro SC', 'SF Pro Text', 'SF Pro Icons',
+    'PingFang SC', 'HarmonyOS_Regular', 'Helvetica Neue', 'Microsoft YaHei',
+    'Helvetica', 'Arial', sans-serif;
+}
+
 // 全局轻量提示样式
 .np-toast-stack {
   position: fixed;
@@ -17,14 +54,14 @@
 .np-toast {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   max-width: min(480px, calc(100vw - 32px));
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.98);
-  border: 1px solid rgba(20, 26, 38, 0.06);
-  box-shadow: 0 8px 28px rgba(20, 40, 80, 0.12);
-  color: rgba(20, 26, 38, 0.86);
+  padding: 11px 16px;
+  border-radius: var(--np-radius);
+  background: var(--np-surface);
+  border: 1px solid var(--np-border);
+  box-shadow: var(--np-shadow-md);
+  color: var(--np-text);
   font-size: 14px;
   line-height: 1.45;
   animation: npToastIn 180ms ease-out;
@@ -34,23 +71,24 @@
 .np-toast-icon {
   display: inline-flex;
   flex-shrink: 0;
+  font-size: 16px;
 }
 
 .np-toast-success .np-toast-icon {
-  color: #00b42a;
+  color: var(--np-success);
 }
 
 .np-toast-error .np-toast-icon {
-  color: #f53f3f;
+  color: var(--np-danger);
 }
 
 .np-toast-warning .np-toast-icon {
-  color: #ff7d00;
+  color: var(--np-warning);
 }
 
 .np-toast-info .np-toast-icon,
 .np-toast-loading .np-toast-icon {
-  color: #165dff;
+  color: var(--np-brand);
 }
 
 .np-toast-spinner {
@@ -85,34 +123,26 @@ html {
   padding: 0;
   margin: 0;
   box-sizing: border-box;
-
-  $borderRadius: 12px;
+  color-scheme: light;
 
   &::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-    border-radius: $borderRadius;
-    background-color: rgb(240, 240, 240);
+    width: 10px;
+    height: 10px;
   }
 
-  // 定义滚动条轨道
   &::-webkit-scrollbar-track {
-    border-radius: $borderRadius;
-    background-color: rgb(240, 240, 240);
+    background: transparent;
   }
 
-  &::-webkit-scrollbar-button {
-    width: 4px;
-    height: 4px;
-    border-radius: $borderRadius;
-    background-color: rgb(240, 240, 240);
-  }
-
-  // 定义滑块
   &::-webkit-scrollbar-thumb {
-    border: 4px solid rgb(255, 255, 255);
-    border-radius: $borderRadius;
-    background-color: rgb(200, 200, 200);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+    background-color: #cdd5e3;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: #b4c0d4;
   }
 }
 
@@ -120,11 +150,11 @@ body {
   padding: 0;
   margin: 0;
   min-height: 100vh;
-  background: rgb(240, 240, 240);
+  background: var(--np-canvas);
+  color: var(--np-text);
   box-sizing: border-box;
-  font-family: 'MiSans', 'SF Pro SC', 'SF Pro Text', 'SF Pro Icons',
-    'PingFang SC', 'HarmonyOS_Regular', 'Helvetica Neue', 'Microsoft YaHei',
-    'Helvetica', 'Arial', sans-serif;
+  font-family: var(--np-font);
+  -webkit-font-smoothing: antialiased;
 }
 
 div,
@@ -147,5 +177,15 @@ select {
 @keyframes npSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

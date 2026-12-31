@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import styles from './info-line.module.scss';
 
 interface Props {
@@ -8,13 +9,12 @@ interface Props {
 
 const Index: React.FC<Props> = ({ icon, content, color }) => {
   return (
-    <div className={styles.infoLine} style={{ borderColor: color }}>
-      <span className={styles.infoLineIcon} style={{ background: color }}>
-        {icon}
-      </span>
-      <span className={styles.infoLineText} style={{ color: color }}>
-        {content}
-      </span>
+    <div
+      className={styles.infoLine}
+      style={{ '--np-tone': color } as CSSProperties}
+    >
+      <span className={styles.infoLineIcon}>{icon}</span>
+      <span className={styles.infoLineText}>{content}</span>
     </div>
   );
 };

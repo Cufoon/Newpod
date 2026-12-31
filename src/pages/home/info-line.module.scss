@@ -3,19 +3,26 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 1px solid rgb(240, 240, 240);
+  gap: 8px;
+  border-bottom: 1px solid #f0f2f7;
   margin-bottom: 8px;
-  font-size: 14px;
-  color: rgb(136, 136, 136);
+  padding-bottom: 8px;
+  font-size: 13px;
+  color: var(--np-text-muted);
   flex-wrap: wrap;
 
   &-title {
-    flex: 0 0 fit-content;
+    flex: 0 0 auto;
   }
 
   &-content {
-    flex: 0 0 fit-content;
+    flex: 0 1 auto;
+    max-width: 68%;
     display: flex;
     justify-content: flex-end;
+    text-align: right;
+    color: var(--np-text-secondary);
+    font-weight: 500;
+    overflow-wrap: anywhere;
   }
 }

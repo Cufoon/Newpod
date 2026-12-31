@@ -8,7 +8,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(180deg, #f3f6fb 0%, rgb(240, 242, 245) 100%);
+  background: radial-gradient(
+      900px 420px at 50% -10%,
+      rgba(22, 93, 255, 0.08),
+      transparent 70%
+    ),
+    linear-gradient(180deg, #f5f8fd 0%, var(--np-canvas) 100%);
 }
 
 .content {
@@ -18,7 +23,7 @@
   box-sizing: border-box;
   width: 440px;
   max-width: calc(100% - 32px);
-  padding: 36px 0 24px;
+  padding: 48px 0 24px;
   margin: 0 auto;
 
   .titleLine {
@@ -31,13 +36,13 @@
     .icon {
       width: 56px;
       height: 56px;
-      border-radius: 14px;
+      border-radius: 15px;
       object-fit: cover;
-      box-shadow: 0 6px 18px rgba(22, 93, 255, 0.12);
+      box-shadow: 0 8px 20px rgba(22, 93, 255, 0.16);
     }
 
     .title {
-      color: rgb(20, 26, 38);
+      color: var(--np-text);
       font-size: 32px;
       font-weight: 700;
       line-height: 1.2;
@@ -47,11 +52,12 @@
 
   .titleHint {
     font-size: 14px;
-    color: rgba(20, 26, 38, 0.5);
+    color: var(--np-text-secondary);
     margin-top: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
     user-select: none;
     text-align: center;
+    line-height: 1.5;
   }
 
   .backLink {
@@ -63,16 +69,16 @@
     width: 100%;
     box-sizing: border-box;
     border-radius: 18px;
-    padding: 26px 28px 22px;
-    background: #fff;
-    border: 1px solid rgba(20, 26, 38, 0.05);
-    box-shadow: 0 12px 36px rgba(20, 40, 80, 0.06);
+    padding: 26px 28px 24px;
+    background: var(--np-surface);
+    border: 1px solid var(--np-border);
+    box-shadow: var(--np-shadow-md);
   }
 
   .sectionTitle {
     font-size: 13px;
     font-weight: 600;
-    color: rgba(20, 26, 38, 0.78);
+    color: var(--np-text-secondary);
     margin-bottom: 12px;
     user-select: none;
   }
@@ -93,21 +99,21 @@
     cursor: pointer;
     padding: 14px;
     border-radius: 12px;
-    border: 1.5px solid #e6eaf2;
-    background: #fafbfd;
+    border: 1.5px solid var(--np-border);
+    background: var(--np-surface-subtle);
     transition: border-color 160ms ease, background-color 160ms ease,
       box-shadow 160ms ease, transform 160ms ease;
     font-family: inherit;
 
     &:hover:not(:disabled) {
       border-color: #b7cbff;
-      background: #f6f9ff;
+      background: var(--np-brand-tint);
       transform: translateY(-1px);
     }
 
     &:focus-visible {
-      outline: 2px solid #165dff;
-      outline-offset: 2px;
+      outline: none;
+      box-shadow: 0 0 0 3px var(--np-brand-ring);
     }
 
     &:disabled {
@@ -117,9 +123,9 @@
   }
 
   .providerCardActive {
-    border-color: #165dff;
-    background: #f0f5ff;
-    box-shadow: 0 4px 12px rgba(22, 93, 255, 0.1);
+    border-color: var(--np-brand);
+    background: var(--np-brand-soft);
+    box-shadow: 0 4px 14px rgba(22, 93, 255, 0.12);
   }
 
   .providerCardTop {
@@ -132,11 +138,11 @@
   .providerName {
     font-size: 14px;
     font-weight: 600;
-    color: rgb(20, 26, 38);
+    color: var(--np-text);
   }
 
   .providerCheck {
-    color: #165dff;
+    color: var(--np-brand);
     font-size: 14px;
     flex-shrink: 0;
   }
@@ -145,6 +151,7 @@
     display: block;
     font-size: 12px;
     line-height: 1.5;
+    color: var(--np-text-muted);
     margin-top: 6px;
   }
 
@@ -171,9 +178,24 @@
 
   .securityNote {
     font-size: 12px;
-    color: rgba(20, 26, 38, 0.42);
+    color: var(--np-text-muted);
     margin-top: 16px;
     text-align: center;
     line-height: 1.5;
+  }
+}
+
+@media screen and (max-width: 576px) {
+  .content {
+    padding: 32px 0 20px;
+
+    .card {
+      padding: 20px 18px 18px;
+      border-radius: 16px;
+    }
+
+    .titleLine .title {
+      font-size: 27px;
+    }
   }
 }

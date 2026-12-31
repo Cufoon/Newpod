@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import {
   CircleCheckIcon,
   CirclePauseIcon,
@@ -18,25 +19,25 @@ const Index: React.FC<Props> = ({ status }) => {
     switch (normalizeZoneStatus(status)) {
       case 'active':
         return [
-          'hsl(120, 38%, 60%)',
+          'hsl(142, 55%, 42%)',
           <CircleCheckIcon key='running' />,
           'Running'
         ];
       case 'paused':
         return [
-          'hsl(39, 38%, 60%)',
+          'hsl(34, 85%, 48%)',
           <CirclePauseIcon key='pause' />,
           'Pause'
         ];
       case 'pending':
         return [
-          'hsl(219, 38%, 60%)',
+          'hsl(215, 80%, 55%)',
           <ClockIcon key='pending' />,
           'Pending'
         ];
       default:
         return [
-          'hsl(0, 38%, 60%)',
+          'hsl(0, 70%, 56%)',
           <CircleXIcon key='forbidden' />,
           'Unknown'
         ];
@@ -44,13 +45,12 @@ const Index: React.FC<Props> = ({ status }) => {
   }, [status]);
 
   return (
-    <div className={styles.status} style={{ borderColor: result[0] }}>
-      <span className={styles.statusIcon} style={{ background: result[0] }}>
-        {result[1]}
-      </span>
-      <span className={styles.statusText} style={{ color: result[0] }}>
-        {result[2]}
-      </span>
+    <div
+      className={styles.status}
+      style={{ '--np-tone': result[0] } as CSSProperties}
+    >
+      <span className={styles.statusIcon}>{result[1]}</span>
+      <span className={styles.statusText}>{result[2]}</span>
     </div>
   );
 };

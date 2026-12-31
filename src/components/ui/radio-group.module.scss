@@ -1,26 +1,27 @@
 .group {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 4px;
+  align-items: center;
+  gap: 3px;
   box-sizing: border-box;
-  padding: 4px;
-  border-radius: 12px;
-  background: rgb(240, 240, 240);
+  padding: 3px;
+  border: 1px solid var(--np-border);
+  border-radius: 10px;
+  background: var(--np-surface-subtle);
 }
 
 .item {
   appearance: none;
   flex: 0 0 auto;
-  margin: 2px;
+  margin: 0;
   padding: 0 14px;
-  height: 32px;
+  height: 30px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 7px;
   background: transparent;
-  color: rgba(20, 26, 38, 0.72);
+  color: var(--np-text-secondary);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -29,23 +30,30 @@
     box-shadow 150ms ease;
 
   &:hover {
-    color: #165dff;
+    color: var(--np-brand);
+    background: rgba(22, 93, 255, 0.06);
   }
 
   &:focus-visible {
-    outline: 2px solid #165dff;
-    outline-offset: 1px;
+    outline: none;
+    box-shadow: 0 0 0 2px var(--np-brand-ring);
   }
 }
 
 .selected {
-  background: #fff;
-  color: #165dff;
-  font-weight: 500;
-  box-shadow: 0 2px 6px rgba(20, 40, 80, 0.12);
+  background: var(--np-surface);
+  color: var(--np-brand);
+  font-weight: 600;
+  box-shadow: var(--np-shadow-sm);
+
+  &:hover {
+    background: var(--np-surface);
+    color: var(--np-brand);
+  }
 }
 
 .large .item {
-  height: 36px;
+  height: 34px;
   padding: 0 16px;
+  font-size: 14px;
 }

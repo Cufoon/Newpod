@@ -78,16 +78,17 @@ const RecordLine: React.FC<Props> = ({
       <div className={styles.recordBody}>
         <div className={styles.recordBodyValue}>
           <div className={styles.recordBodyValueWrapper}>
-            <div className={styles.recordBodyValueHeader}>记录值</div>
-            <div className={styles.recordBodyValueBody}>{valueText}</div>
-            <div className={styles.recordBodyValueLook}>
-              <div
+            <div className={styles.recordBodyValueHeader}>
+              <span>记录值</span>
+              <button
+                type='button'
                 className={styles.recordBodyValueLookButton}
                 onClick={() => setDetailVisible(true)}
               >
                 查看详情
-              </div>
+              </button>
             </div>
+            <div className={styles.recordBodyValueBody}>{valueText}</div>
           </div>
         </div>
         <div className={styles.recordBodyStatus}>

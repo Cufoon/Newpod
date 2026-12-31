@@ -4,25 +4,30 @@
   align-items: center;
   flex-direction: column;
   min-height: 100vh;
+  padding: 24px;
+  text-align: center;
 
   .png {
-    width: 217.076px;
-    height: 237.578px;
-    background-image: url('/404.svg');
-    background-size: cover;
-    margin-left: -23px;
+    width: 217px;
+    height: 238px;
+    background-image: url('../../assets/404.svg');
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
   }
 
   .text {
     font-size: 28px;
-    font-weight: bold;
-    color: rgb(255, 104, 132);
-    margin-top: 50px;
+    font-weight: 700;
+    color: var(--np-text);
+    margin-top: 32px;
+    letter-spacing: -0.3px;
   }
 
   .hint {
-    font-size: 16px;
-    color: rgb(160, 160, 160);
+    font-size: 15px;
+    color: var(--np-text-muted);
     margin-top: 10px;
+    line-height: 1.6;
   }
 }

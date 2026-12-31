@@ -21,6 +21,7 @@ const mapZoneStatus = (zone: CloudflareZoneDTO): ZoneStatus => {
     case 'active':
       return 'active';
     case 'pending':
+    case 'initializing':
       return 'pending';
     default:
       return 'unknown';

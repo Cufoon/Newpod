@@ -7,17 +7,18 @@
   position: fixed;
   z-index: 2700;
   width: 280px;
+  max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 14px 16px;
-  border: 1px solid rgba(20, 26, 38, 0.06);
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 12px 36px rgba(20, 40, 80, 0.18);
+  border: 1px solid var(--np-border);
+  border-radius: var(--np-radius);
+  background: var(--np-surface);
+  box-shadow: var(--np-shadow-md);
   animation: npPopIn 140ms ease-out;
 }
 
 .title {
-  color: rgb(20, 26, 38);
+  color: var(--np-text);
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -25,7 +26,7 @@
 
 .content {
   margin-top: 6px;
-  color: rgba(20, 26, 38, 0.58);
+  color: var(--np-text-secondary);
   font-size: 13px;
   line-height: 1.5;
 }

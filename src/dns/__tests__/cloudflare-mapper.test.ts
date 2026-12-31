@@ -35,6 +35,17 @@ describe('Cloudflare mapper', () => {
     });
   });
 
+  it('initializing 状态归为 pending', () => {
+    expect(
+      mapZone({
+        id: 'zone-2',
+        name: 'new.example.com',
+        status: 'initializing',
+        paused: false
+      }).status
+    ).toBe('pending');
+  });
+
   it('proxied 与 enabled 分离，不互相污染', () => {
     const record = mapRecord({ ...base, zone_id: 'zone-1' });
     expect(record.enabled).toBe(true);
