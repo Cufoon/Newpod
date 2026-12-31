@@ -47,12 +47,12 @@
   background: var(--np-brand);
   border-color: var(--np-brand);
   color: #fff;
-  box-shadow: 0 4px 12px rgba(22, 93, 255, 0.2);
+  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.16);
 
   &:hover:not(:disabled) {
     background: var(--np-brand-hover);
     border-color: var(--np-brand-hover);
-    box-shadow: 0 6px 16px rgba(22, 93, 255, 0.26);
+    box-shadow: 0 4px 12px rgba(22, 93, 255, 0.22);
   }
 }
 
@@ -85,7 +85,7 @@
     background: var(--np-danger);
     border-color: var(--np-danger);
     color: #fff;
-    box-shadow: 0 4px 12px rgba(245, 63, 63, 0.2);
+    box-shadow: 0 2px 8px rgba(245, 63, 63, 0.16);
 
     &:hover:not(:disabled) {
       background: var(--np-danger-hover);
@@ -104,21 +104,21 @@
 }
 
 .small {
-  height: 28px;
+  height: var(--np-control-h-sm);
   padding: 0 10px;
   border-radius: 7px;
   font-size: 13px;
 }
 
 .defaultSize {
-  height: 36px;
-  padding: 0 14px;
+  height: var(--np-control-h);
+  padding: 0 var(--np-space-4);
   font-size: 14px;
 }
 
 .large {
-  height: 42px;
-  padding: 0 18px;
+  height: 40px;
+  padding: 0 var(--np-space-5);
   border-radius: 10px;
   font-size: 15px;
 }

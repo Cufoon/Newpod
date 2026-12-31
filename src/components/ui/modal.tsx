@@ -17,6 +17,7 @@ export interface ModalProps {
   footer?: ReactNode | null;
   width?: number | string;
   className?: string;
+  bodyClassName?: string;
   maskClosable?: boolean;
 }
 
@@ -32,6 +33,7 @@ const Modal: React.FC<ModalProps> = ({
   footer,
   width,
   className,
+  bodyClassName,
   maskClosable = true
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ const Modal: React.FC<ModalProps> = ({
             <div className={styles.title}>{title}</div>
           </div>
         )}
-        <div className={styles.body}>{children}</div>
+        <div className={cx(styles.body, bodyClassName)}>{children}</div>
         {footer !== null && (
           <div className={styles.footer}>
             {footer === undefined ? defaultFooter : footer}

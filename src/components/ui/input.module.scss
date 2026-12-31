@@ -1,15 +1,14 @@
 .wrapper {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--np-space-2);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 12px;
+  padding: 0 var(--np-space-3);
   border: 1px solid var(--np-border);
   border-radius: var(--np-radius-sm);
   background: var(--np-surface);
   color: var(--np-text);
-  box-shadow: var(--np-shadow-sm);
   transition: border-color 150ms ease, box-shadow 150ms ease,
     background-color 150ms ease;
 
@@ -24,12 +23,12 @@
 }
 
 .defaultSize {
-  height: 36px;
+  height: var(--np-control-h);
   font-size: 14px;
 }
 
 .large {
-  height: 42px;
+  height: 40px;
   padding: 0 14px;
   font-size: 15px;
 }
@@ -46,7 +45,6 @@
 .disabled {
   background: var(--np-surface-subtle);
   color: var(--np-text-muted);
-  box-shadow: none;
   cursor: not-allowed;
 }
 

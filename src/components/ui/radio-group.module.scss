@@ -2,7 +2,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: var(--np-space-1);
   box-sizing: border-box;
   padding: 3px;
   border: 1px solid var(--np-border);
@@ -15,7 +15,7 @@
   flex: 0 0 auto;
   margin: 0;
   padding: 0 14px;
-  height: 30px;
+  height: var(--np-control-h-sm);
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -54,6 +54,6 @@
 
 .large .item {
   height: 34px;
-  padding: 0 16px;
+  padding: 0 var(--np-space-4);
   font-size: 14px;
 }

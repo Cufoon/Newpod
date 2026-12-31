@@ -9,7 +9,7 @@
   width: 280px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  padding: 14px 16px;
+  padding: var(--np-space-4);
   border: 1px solid var(--np-border);
   border-radius: var(--np-radius);
   background: var(--np-surface);
@@ -34,8 +34,8 @@
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 14px;
+  gap: var(--np-space-2);
+  margin-top: var(--np-space-4);
 }
 
 @keyframes npPopIn {

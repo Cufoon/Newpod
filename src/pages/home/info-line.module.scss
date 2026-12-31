@@ -2,27 +2,29 @@
   width: 100%;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
-  border-bottom: 1px solid #f0f2f7;
-  margin-bottom: 8px;
-  padding-bottom: 8px;
+  align-items: baseline;
+  gap: var(--np-space-3);
+  min-height: 26px;
+  margin-bottom: var(--np-space-1);
   font-size: 13px;
+  line-height: 24px;
   color: var(--np-text-muted);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 
   &-title {
     flex: 0 0 auto;
   }
 
   &-content {
-    flex: 0 1 auto;
-    max-width: 68%;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     justify-content: flex-end;
     text-align: right;
     color: var(--np-text-secondary);
     font-weight: 500;
-    overflow-wrap: anywhere;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

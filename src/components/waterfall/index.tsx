@@ -72,12 +72,7 @@ function WaterFall<T>({
     <div className={styles.container}>
       {dataFormatted.map((item) => {
         return (
-          <Column
-            key={item.key}
-            width={item.width}
-            listData={item.data}
-            render={render}
-          />
+          <Column key={item.key} listData={item.data} render={render} />
         );
       })}
     </div>

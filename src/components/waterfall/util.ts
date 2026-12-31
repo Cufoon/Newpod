@@ -5,7 +5,6 @@ export interface ColumnItem<T> {
 
 interface ColumnInfo<T> {
   key: string;
-  width: string;
   data: ColumnItem<T>[];
 }
 
@@ -13,7 +12,6 @@ export const calculateColumns = <T>(
   data: T[],
   column: number
 ): ColumnInfo<T>[] => {
-  const widthRate = `${(100 / column).toFixed(3)}%`;
   const total = data.length;
   const result = new Array<ColumnInfo<T>>(column);
   const more = Math.floor(total / column);
@@ -27,7 +25,7 @@ export const calculateColumns = <T>(
         item: data[j] as T
       };
     }
-    result[i] = { key: `column-${i}`, data: oneColumn, width: widthRate };
+    result[i] = { key: `column-${i}`, data: oneColumn };
   }
   return result;
 };

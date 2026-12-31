@@ -5,15 +5,15 @@
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 0 11px;
+  padding: 0 var(--np-space-3);
   border-style: solid;
-  border-radius: 8px;
+  border-radius: var(--np-radius-sm);
   border-width: 1px;
-  height: 30px;
+  height: var(--np-control-h-sm);
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   user-select: none;
   cursor: pointer;
   transition: background-color 150ms ease, border-color 150ms ease,

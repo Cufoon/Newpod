@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import cx from 'classnames';
 import {
   Field,
   Input,
@@ -19,6 +20,7 @@ import {
 import type { CreateRecordInput, DNSRecord, RecordType } from '$dns/types';
 import { validateRecordInput } from '$dns/validation';
 import { GlobalMessage } from '$utils/message';
+import styles from './record-form.module.scss';
 
 interface FormValues {
   host: string;
@@ -42,6 +44,16 @@ interface Props {
   onCancel: () => void;
   onSubmit: (input: CreateRecordInput) => Promise<void>;
 }
+
+const LONG_FIELD_KEYS = new Set([
+  'value',
+  'target',
+  'exchange',
+  'params',
+  'digest',
+  'certificate',
+  'fingerprint'
+]);
 
 const RecordFormModal: React.FC<Props> = ({
   visible,
@@ -95,6 +107,14 @@ const RecordFormModal: React.FC<Props> = ({
   const recordType = values.recordType ?? 'A';
   const autoTTL = Boolean(values.autoTTL);
   const fields = recordFieldsForType(recordType);
+  const showProxy = capabilities.canToggleProxied && proxiableTypes.includes(recordType);
+  const showOptions =
+    capabilities.supportsRecordLine || allowAutoTTL || showProxy;
+
+  const hostText = String(values.host ?? '').trim();
+  const hostPreview = hostText
+    ? `最终解析记录：${normalizeRecordName(hostText, zoneName)}`
+    : undefined;
 
   const setField = (
     key: string,
@@ -173,10 +193,7 @@ const RecordFormModal: React.FC<Props> = ({
       ...(capabilities.supportsRecordLine
         ? { line: String(values.line || '默认').trim() || '默认' }
         : {}),
-      ...(capabilities.canToggleProxied &&
-      proxiableTypes.includes(recordType)
-        ? { proxied: Boolean(values.proxied) }
-        : {})
+      ...(showProxy ? { proxied: Boolean(values.proxied) } : {})
     };
     const checked = validateRecordInput(input, capabilities, 'panel');
     if (!checked.ok) {
@@ -194,119 +211,182 @@ const RecordFormModal: React.FC<Props> = ({
       confirmLoading={loading}
       onCancel={onCancel}
       maskClosable={false}
+      width={560}
+      className={styles.formModal}
+      bodyClassName={styles.formBody}
     >
-      <Field
-        label='主机记录'
-        required
-        layout='horizontal'
-        error={errors.host}
-      >
-        <Input
-          placeholder='如 www、@ 或 a.b'
-          value={String(values.host ?? '')}
-          disabled={loading}
-          invalid={Boolean(errors.host)}
-          onValueChange={(value) => setField('host', value)}
-        />
-      </Field>
-      <Field
-        label='记录类型'
-        required
-        layout='horizontal'
-        error={errors.recordType}
-      >
-        <Select
-          value={recordType}
-          disabled={loading}
-          options={capabilities.supportedRecordTypes.map((type) => ({
-            label: type,
-            value: type
-          }))}
-          onChange={handleTypeChange}
-        />
-      </Field>
-      {capabilities.supportsRecordLine && (
-        <Field
-          label='线路'
-          required
-          layout='horizontal'
-          error={errors.line}
-        >
-          <Select
-            value={String(values.line ?? '默认')}
-            disabled={loading}
-            allowCreate
-            options={(capabilities.recordLines ?? ['默认']).map((line) => ({
-              label: line,
-              value: line
-            }))}
-            onChange={(value) => setField('line', value)}
-          />
-        </Field>
-      )}
-      {fields.map((field) => (
-        <Field
-          key={field.key}
-          label={field.label}
-          required={field.required}
-          layout='horizontal'
-          error={errors[field.key]}
-        >
-          {field.isNumber ? (
-            <InputNumber
-              value={
-                typeof values[field.key] === 'number'
-                  ? (values[field.key] as number)
-                  : null
-              }
-              disabled={loading}
-              invalid={Boolean(errors[field.key])}
-              onValueChange={(value) =>
-                setField(field.key, value === null ? '' : value)
-              }
-            />
-          ) : (
+      <section className={styles.section}>
+        <div className={styles.sectionTitle}>基本设置</div>
+        <div className={styles.twoCol}>
+          <Field
+            label='主机记录'
+            required
+            layout='vertical'
+            error={errors.host}
+            help={hostPreview}
+            className={styles.gridField}
+          >
             <Input
-              placeholder={field.placeholder || ''}
-              value={String(values[field.key] ?? '')}
+              placeholder='如 www、@ 或 a.b'
+              value={String(values.host ?? '')}
+              suffix={<span className={styles.zoneSuffix}>.{zoneName}</span>}
               disabled={loading}
-              invalid={Boolean(errors[field.key])}
-              onValueChange={(value) => setField(field.key, value)}
+              invalid={Boolean(errors.host)}
+              onValueChange={(value) => setField('host', value)}
             />
+          </Field>
+          <Field
+            label='记录类型'
+            required
+            layout='vertical'
+            error={errors.recordType}
+            className={styles.gridField}
+          >
+            <Select
+              value={recordType}
+              disabled={loading}
+              options={capabilities.supportedRecordTypes.map((type) => ({
+                label: type,
+                value: type
+              }))}
+              onChange={handleTypeChange}
+            />
+          </Field>
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={styles.sectionTitle}>记录内容</div>
+        <div
+          className={cx(
+            styles.fieldGrid,
+            fields.length > 1 && styles.fieldGridMulti
           )}
-        </Field>
-      ))}
-      {allowAutoTTL && (
-        <Field label='自动 TTL' layout='horizontal'>
-          <Switch
-            checked={autoTTL}
-            disabled={loading}
-            onChange={handleAutoTTLChange}
-          />
-        </Field>
-      )}
-      {!autoTTL && (
-        <Field label='TTL' required layout='horizontal' error={errors.ttl}>
-          <InputNumber
-            value={
-              typeof values.ttl === 'number' ? values.ttl : null
-            }
-            min={ttlMin}
-            max={ttlMax}
-            disabled={loading}
-            invalid={Boolean(errors.ttl)}
-            onValueChange={(value) => setField('ttl', value ?? '')}
-          />
-        </Field>
-      )}
-      {capabilities.canToggleProxied && proxiableTypes.includes(recordType) && (
-        <Field label='CDN 代理' layout='horizontal'>
-          <Switch
-            checked={Boolean(values.proxied)}
-            disabled={loading}
-            onChange={(checked) => setField('proxied', checked)}
-          />
-        </Field>
+        >
+          {fields.map((field, index) => {
+            const isLastOdd =
+              fields.length > 1 &&
+              index === fields.length - 1 &&
+              fields.length % 2 === 1 &&
+              LONG_FIELD_KEYS.has(field.key);
+            return (
+              <Field
+                key={field.key}
+                label={field.label}
+                required={field.required}
+                layout='vertical'
+                error={errors[field.key]}
+                className={cx(styles.gridField, isLastOdd && styles.fieldWide)}
+              >
+                {field.isNumber ? (
+                  <InputNumber
+                    value={
+                      typeof values[field.key] === 'number'
+                        ? (values[field.key] as number)
+                        : null
+                    }
+                    disabled={loading}
+                    invalid={Boolean(errors[field.key])}
+                    onValueChange={(value) =>
+                      setField(field.key, value === null ? '' : value)
+                    }
+                  />
+                ) : (
+                  <Input
+                    placeholder={field.placeholder || ''}
+                    value={String(values[field.key] ?? '')}
+                    disabled={loading}
+                    invalid={Boolean(errors[field.key])}
+                    onValueChange={(value) => setField(field.key, value)}
+                  />
+                )}
+              </Field>
+            );
+          })}
+        </div>
+      </section>
+
+      {showOptions && (
+        <section className={styles.section}>
+          <div className={styles.sectionTitle}>解析选项</div>
+          <div className={styles.options}>
+            {capabilities.supportsRecordLine && (
+              <Field
+                label='线路'
+                required
+                layout='vertical'
+                error={errors.line}
+                className={cx(styles.gridField, autoTTL && styles.fieldWide)}
+              >
+                <Select
+                  value={String(values.line ?? '默认')}
+                  disabled={loading}
+                  allowCreate
+                  options={(capabilities.recordLines ?? ['默认']).map((line) => ({
+                    label: line,
+                    value: line
+                  }))}
+                  onChange={(value) => setField('line', value)}
+                />
+              </Field>
+            )}
+            {!autoTTL && (
+              <Field
+                label='TTL'
+                required
+                layout='vertical'
+                error={errors.ttl}
+                help={`取值范围 ${ttlMin} - ${ttlMax} 秒`}
+                className={cx(
+                  styles.gridField,
+                  !capabilities.supportsRecordLine && styles.fieldWide
+                )}
+              >
+                <InputNumber
+                  value={
+                    typeof values.ttl === 'number' ? values.ttl : null
+                  }
+                  min={ttlMin}
+                  max={ttlMax}
+                  suffix='秒'
+                  disabled={loading}
+                  invalid={Boolean(errors.ttl)}
+                  onValueChange={(value) => setField('ttl', value ?? '')}
+                />
+              </Field>
+            )}
+            {allowAutoTTL && (
+              <div className={styles.switchRow}>
+                <div className={styles.switchText}>
+                  <div className={styles.switchLabel}>自动 TTL</div>
+                  <div className={styles.switchDesc}>
+                    由供应商自动选择最优缓存时间
+                  </div>
+                </div>
+                <Switch
+                  checked={autoTTL}
+                  disabled={loading}
+                  onChange={handleAutoTTLChange}
+                />
+              </div>
+            )}
+            {showProxy && (
+              <div className={styles.switchRow}>
+                <div className={styles.switchText}>
+                  <div className={styles.switchLabel}>CDN 代理</div>
+                  <div className={styles.switchDesc}>
+                    开启后流量经由 CDN 加速并隐藏源站
+                  </div>
+                </div>
+                <Switch
+                  checked={Boolean(values.proxied)}
+                  disabled={loading}
+                  onChange={(checked) => setField('proxied', checked)}
+                />
+              </div>
+            )}
+          </div>
+        </section>
       )}
     </Modal>
   );

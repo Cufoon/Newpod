@@ -1,4 +1,4 @@
-// 设计令牌：统一色彩、圆角、阴影与字体
+// 设计令牌：统一色彩、间距、圆角、阴影与字体
 :root {
   --np-brand: #165dff;
   --np-brand-hover: #0e4feb;
@@ -10,6 +10,7 @@
   --np-text-secondary: #5c687c;
   --np-text-muted: #8b97a9;
   --np-border: #e4e9f2;
+  --np-border-subtle: #eef1f6;
   --np-border-strong: #c8d2e3;
 
   --np-surface: #ffffff;
@@ -22,13 +23,27 @@
   --np-danger-hover: #d92626;
   --np-danger-soft: #fff2f2;
 
+  // 4px 基准的间距节奏
+  --np-space-1: 4px;
+  --np-space-2: 8px;
+  --np-space-3: 12px;
+  --np-space-4: 16px;
+  --np-space-5: 20px;
+  --np-space-6: 24px;
+  --np-space-8: 32px;
+
+  --np-gutter: 24px;
+  --np-page-max: 1440px;
+  --np-control-h: 36px;
+  --np-control-h-sm: 30px;
+
   --np-radius-sm: 8px;
   --np-radius: 12px;
-  --np-radius-lg: 18px;
+  --np-radius-lg: 16px;
 
-  --np-shadow-sm: 0 1px 3px rgba(20, 32, 60, 0.05);
-  --np-shadow-md: 0 8px 24px rgba(20, 40, 80, 0.09);
-  --np-shadow-lg: 0 24px 60px rgba(15, 35, 70, 0.2);
+  --np-shadow-sm: 0 1px 2px rgba(20, 32, 60, 0.04);
+  --np-shadow-md: 0 8px 24px rgba(20, 40, 80, 0.08);
+  --np-shadow-lg: 0 24px 60px rgba(15, 35, 70, 0.18);
 
   --np-font: 'MiSans', 'SF Pro SC', 'SF Pro Text', 'SF Pro Icons',
     'PingFang SC', 'HarmonyOS_Regular', 'Helvetica Neue', 'Microsoft YaHei',
@@ -38,14 +53,14 @@
 // 全局轻量提示样式
 .np-toast-stack {
   position: fixed;
-  top: 20px;
+  top: var(--np-space-5);
   left: 50%;
   transform: translateX(-50%);
   z-index: 3000;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--np-space-2);
   width: max-content;
   max-width: calc(100vw - 32px);
   pointer-events: none;
@@ -54,10 +69,10 @@
 .np-toast {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--np-space-2);
   max-width: min(480px, calc(100vw - 32px));
-  padding: 11px 16px;
-  border-radius: var(--np-radius);
+  padding: 10px 16px;
+  border-radius: var(--np-radius-sm);
   background: var(--np-surface);
   border: 1px solid var(--np-border);
   box-shadow: var(--np-shadow-md);
@@ -177,6 +192,12 @@ select {
 @keyframes npSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@media screen and (max-width: 576px) {
+  :root {
+    --np-gutter: 12px;
   }
 }
 

@@ -2,15 +2,14 @@
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--np-space-2);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 10px 0 12px;
+  padding: 0 10px 0 var(--np-space-3);
   border: 1px solid var(--np-border);
   border-radius: var(--np-radius-sm);
   background: var(--np-surface);
   color: var(--np-text);
-  box-shadow: var(--np-shadow-sm);
   font-family: inherit;
   font-size: 14px;
   text-align: left;
@@ -30,17 +29,16 @@
   &:disabled {
     background: var(--np-surface-subtle);
     color: var(--np-text-muted);
-    box-shadow: none;
     cursor: not-allowed;
   }
 }
 
 .defaultSize {
-  height: 36px;
+  height: var(--np-control-h);
 }
 
 .small {
-  height: 30px;
+  height: var(--np-control-h-sm);
   font-size: 13px;
   padding: 0 8px 0 10px;
   border-radius: 7px;
@@ -78,9 +76,9 @@
   position: fixed;
   z-index: 2600;
   box-sizing: border-box;
-  padding: 6px;
+  padding: var(--np-space-1);
   border: 1px solid var(--np-border);
-  border-radius: var(--np-radius);
+  border-radius: 10px;
   background: var(--np-surface);
   box-shadow: var(--np-shadow-md);
   animation: npSelectIn 140ms ease-out;
@@ -89,8 +87,8 @@
 .search {
   box-sizing: border-box;
   width: 100%;
-  height: 32px;
-  margin-bottom: 4px;
+  height: var(--np-control-h-sm);
+  margin-bottom: var(--np-space-1);
   padding: 0 10px;
   border: 1px solid var(--np-border);
   border-radius: 7px;
@@ -123,8 +121,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: var(--np-space-2);
+  padding: var(--np-space-2) 10px;
   border-radius: 7px;
   font-size: 14px;
   color: var(--np-text-secondary);
@@ -160,7 +158,7 @@
 }
 
 .empty {
-  padding: 12px 10px;
+  padding: var(--np-space-3) 10px;
   text-align: center;
   font-size: 13px;
   color: var(--np-text-muted);
