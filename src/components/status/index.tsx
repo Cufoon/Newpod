@@ -1,5 +1,10 @@
 import React, { useMemo } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  CircleCheckIcon,
+  CirclePauseIcon,
+  CircleXIcon,
+  ClockIcon
+} from '$components/ui/icons';
 import type { ZoneStatus } from '$dns/types';
 import { normalizeZoneStatus } from '$utils/zone-status';
 import styles from './index.module.scss';
@@ -14,25 +19,25 @@ const Index: React.FC<Props> = ({ status }) => {
       case 'active':
         return [
           'hsl(120, 38%, 60%)',
-          <FontAwesomeIcon key='running' icon={['fas', 'circle-check']} />,
+          <CircleCheckIcon key='running' />,
           'Running'
         ];
       case 'paused':
         return [
           'hsl(39, 38%, 60%)',
-          <FontAwesomeIcon key='pause' icon={['fas', 'circle-pause']} />,
+          <CirclePauseIcon key='pause' />,
           'Pause'
         ];
       case 'pending':
         return [
           'hsl(219, 38%, 60%)',
-          <FontAwesomeIcon key='pending' icon={['fas', 'clock']} />,
+          <ClockIcon key='pending' />,
           'Pending'
         ];
       default:
         return [
           'hsl(0, 38%, 60%)',
-          <FontAwesomeIcon key='forbidden' icon={['fas', 'circle-xmark']} />,
+          <CircleXIcon key='forbidden' />,
           'Unknown'
         ];
     }

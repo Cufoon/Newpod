@@ -1,5 +1,5 @@
 import type { MouseEventHandler, ReactNode } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { SpinnerIcon } from '$components/ui/icons';
 
 import styles from './index.module.scss';
 
@@ -33,12 +33,7 @@ const Index: React.FC<Props> = ({
       disabled={loading}
       aria-busy={loading || undefined}
     >
-      {loading && (
-        <FontAwesomeIcon
-          className={styles.rotateIcon}
-          icon={['fas', 'spinner']}
-        />
-      )}
+      {loading && <SpinnerIcon className={styles.rotateIcon} />}
       {children}
     </button>
   );

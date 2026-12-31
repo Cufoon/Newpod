@@ -1,7 +1,17 @@
 import React, { useRef, useState } from 'react';
 import cx from 'classnames';
 import { Button as UiButton, Modal, Popconfirm } from '$components/ui';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import {
+  ArrowDownCircleIcon,
+  ClockIcon,
+  PlugIcon,
+  ScaleIcon,
+  ShieldHalvedIcon,
+  ShieldIcon,
+  SquareCheckIcon,
+  SquareIcon,
+  TrophyIcon
+} from '$components/ui/icons';
 import Button from '$components/button';
 import Status from '$components/status';
 import InfoLine from './info-line';
@@ -90,14 +100,11 @@ const RecordLine: React.FC<Props> = ({
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
                 icon={
-                  <FontAwesomeIcon
-                    style={{ fontSize: '16px' }}
-                    icon={
-                      data.proxied
-                        ? ['fas', 'shield']
-                        : ['fas', 'shield-halved']
-                    }
-                  />
+                  data.proxied ? (
+                    <ShieldIcon style={{ fontSize: '16px' }} />
+                  ) : (
+                    <ShieldHalvedIcon style={{ fontSize: '16px' }} />
+                  )
                 }
                 content={`Proxy ${data.proxied ? '已代理' : '未代理'}`}
                 color={
@@ -109,7 +116,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'mail' && data.data.priority !== 0 && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'trophy']} />}
+                icon={<TrophyIcon />}
                 content={`优先级 ${data.data.priority}`}
                 color={'hsl(255,38%,65%)'}
               />
@@ -118,7 +125,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'caa' && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                icon={<ShieldIcon />}
                 content={`CAA ${data.data.flag} ${data.data.tag}`}
                 color={'hsl(200,38%,65%)'}
               />
@@ -128,21 +135,21 @@ const RecordLine: React.FC<Props> = ({
             <>
               <div className={styles.recordBodyStatusItem}>
                 <InfoLine
-                  icon={<FontAwesomeIcon icon={['fas', 'scale-balanced']} />}
+                  icon={<ScaleIcon />}
                   content={`权重 ${data.data.weight}`}
                   color={'hsl(200,38%,65%)'}
                 />
               </div>
               <div className={styles.recordBodyStatusItem}>
                 <InfoLine
-                  icon={<FontAwesomeIcon icon={['fas', 'plug']} />}
+                  icon={<PlugIcon />}
                   content={`端口 ${data.data.port}`}
                   color={'hsl(150,38%,65%)'}
                 />
               </div>
               <div className={styles.recordBodyStatusItem}>
                 <InfoLine
-                  icon={<FontAwesomeIcon icon={['fas', 'trophy']} />}
+                  icon={<TrophyIcon />}
                   content={`优先级 ${data.data.priority}`}
                   color={'hsl(255,38%,65%)'}
                 />
@@ -152,7 +159,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'svc' && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'trophy']} />}
+                icon={<TrophyIcon />}
                 content={`优先级 ${data.data.priority}`}
                 color={'hsl(255,38%,65%)'}
               />
@@ -161,7 +168,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'ds' && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                icon={<ShieldIcon />}
                 content={`DS ${data.data.keyTag} ${data.data.algorithm} ${data.data.digestType}`}
                 color={'hsl(200,38%,65%)'}
               />
@@ -170,7 +177,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'tlsa' && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                icon={<ShieldIcon />}
                 content={`TLSA ${data.data.usage} ${data.data.selector} ${data.data.matchingType}`}
                 color={'hsl(200,38%,65%)'}
               />
@@ -179,7 +186,7 @@ const RecordLine: React.FC<Props> = ({
           {data.data.kind === 'sshfp' && (
             <div className={styles.recordBodyStatusItem}>
               <InfoLine
-                icon={<FontAwesomeIcon icon={['fas', 'shield']} />}
+                icon={<ShieldIcon />}
                 content={`SSHFP ${data.data.algorithm} ${data.data.fpType}`}
                 color={'hsl(200,38%,65%)'}
               />
@@ -187,14 +194,14 @@ const RecordLine: React.FC<Props> = ({
           )}
           <div className={styles.recordBodyStatusItem}>
             <InfoLine
-              icon={<FontAwesomeIcon icon={['fas', 'circle-arrow-down']} />}
+              icon={<ArrowDownCircleIcon />}
               content={data.ttl === 0 ? 'TTL 自动' : `${data.ttl}秒`}
               color={'hsl(255,38%,65%)'}
             />
           </div>
           <div className={styles.recordBodyStatusItem}>
             <InfoLine
-              icon={<FontAwesomeIcon icon={['fas', 'clock']} />}
+              icon={<ClockIcon />}
               content={data.updatedAt ?? '-'}
               color={'hsl(219,38%,65%)'}
             />
@@ -212,9 +219,7 @@ const RecordLine: React.FC<Props> = ({
               setChecked((prev) => !prev);
             }}
           >
-            <FontAwesomeIcon
-              icon={checked ? ['fas', 'square-check'] : ['far', 'square']}
-            />
+            {checked ? <SquareCheckIcon /> : <SquareIcon />}
           </div>
         </div>
         <div

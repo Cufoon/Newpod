@@ -104,3 +104,88 @@ export const EyeOffIcon: FC<IconProps> = (props) => (
     <path d='M3 3l18 18M10.6 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.3 4.2M6.5 6.5A17.4 17.4 0 0 0 2 12s3.6 7 10 7c1.5 0 2.9-.4 4.1-.9M9.9 9.9a3 3 0 0 0 4.2 4.2' />
   </svg>
 );
+
+export const ClockIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='M12 7v5l3 2' />
+  </svg>
+);
+
+export const CircleCheckIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='m8.5 12.2 2.4 2.4 4.6-4.8' />
+  </svg>
+);
+
+export const CirclePauseIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='M10 9v6M14 9v6' />
+  </svg>
+);
+
+export const CircleXIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='m9 9 6 6M15 9l-6 6' />
+  </svg>
+);
+
+export const ArrowDownCircleIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='M12 8v8M8.5 12.5 12 16l3.5-3.5' />
+  </svg>
+);
+
+export const SquareIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <rect x='4' y='4' width='16' height='16' rx='2.5' />
+  </svg>
+);
+
+export const SquareCheckIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <rect x='4' y='4' width='16' height='16' rx='2.5' />
+    <path d='m8 12.2 2.7 2.7L16 9.5' />
+  </svg>
+);
+
+export const ScaleIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M12 3v18M7 21h10M3 7h18' />
+    <path d='m6 7-3 6a3.2 3.2 0 0 0 6 0L6 7z' />
+    <path d='m18 7-3 6a3.2 3.2 0 0 0 6 0l-3-6z' />
+  </svg>
+);
+
+export const TrophyIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18' />
+    <path d='M6 3h12v6a6 6 0 0 1-12 0V3z' />
+    <path d='M9 21h6M12 15v6' />
+  </svg>
+);
+
+export const ShieldIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M12 3c2 1.5 4.5 2.4 7 2.4V12c0 4.6-3 7.4-7 9-4-1.6-7-4.4-7-9V5.4C7.5 5.4 10 4.5 12 3z' />
+  </svg>
+);
+
+export const ShieldHalvedIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M12 3c2 1.5 4.5 2.4 7 2.4V12c0 4.6-3 7.4-7 9-4-1.6-7-4.4-7-9V5.4C7.5 5.4 10 4.5 12 3z' />
+    <path d='M12 3v18' />
+  </svg>
+);
+
+export const PlugIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M9 2v6M15 2v6' />
+    <path d='M6 8h12v4a6 6 0 0 1-12 0V8z' />
+    <path d='M12 18v4' />
+  </svg>
+);
