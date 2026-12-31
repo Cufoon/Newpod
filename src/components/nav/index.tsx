@@ -10,6 +10,7 @@ import {
   SettingsIcon,
   UserIcon
 } from '$components/ui';
+import { EmptyState, Skeleton } from '$components/state';
 import {
   AGGREGATE_ACCOUNT_ID,
   clearAccounts,
@@ -29,14 +30,17 @@ const Nav: React.FC = () => {
   const [visible, setVisible] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [currentId, setCurrentId] = useState<string>('');
+  const [accountsLoading, setAccountsLoading] = useState(true);
 
   const refreshAccounts = async () => {
+    setAccountsLoading(true);
     const [list, selectionId] = await Promise.all([
       getCurrentAccountList(),
       getCurrentSelectionId()
     ]);
     setAccounts(list);
     setCurrentId(selectionId);
+    setAccountsLoading(false);
   };
 
   useEffect(() => {
@@ -49,6 +53,7 @@ const Nav: React.FC = () => {
       if (!living) return;
       setAccounts(list);
       setCurrentId(selectionId);
+      setAccountsLoading(false);
     })();
     return () => {
       living = false;
@@ -177,8 +182,35 @@ const Nav: React.FC = () => {
               添加账户
             </Button>
           </div>
-          {accounts.length === 0 ? (
-            <div className={styles.appHeaderAccountEmpty}>暂无已保存账户</div>
+          {accountsLoading ? (
+            <div className={styles.appHeaderAccountList} aria-busy='true'>
+              {[0, 1].map((row) => (
+                <div className={styles.appHeaderAccountRow} key={row}>
+                  <div className={styles.appHeaderAccountInfo}>
+                    <Skeleton width='42%' height={14} />
+                    <Skeleton width='22%' height={10} className={styles.appHeaderAccountMetaSkeleton} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : accounts.length === 0 ? (
+            <EmptyState
+              compact
+              title='暂无已保存账户'
+              description='添加供应商凭证后，可以在这里切换账户或启用「全部账户」聚合视图。'
+              action={
+                <Button
+                  size='small'
+                  variant='primary'
+                  onClick={() => {
+                    setVisible(false);
+                    navigate('/setting');
+                  }}
+                >
+                  添加账户
+                </Button>
+              }
+            />
           ) : (
             <div className={styles.appHeaderAccountList}>
               {accounts.map((account) => {

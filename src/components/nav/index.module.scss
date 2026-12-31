@@ -146,14 +146,8 @@
         color: var(--np-text-muted);
       }
 
-      &-empty {
-        padding: var(--np-space-5);
-        text-align: center;
-        font-size: 13px;
-        color: var(--np-text-muted);
-        background: var(--np-surface-subtle);
-        border: 1px dashed var(--np-border-strong);
-        border-radius: var(--np-radius-sm);
+      &-meta-skeleton {
+        margin-top: 6px;
       }
 
       &-hint {

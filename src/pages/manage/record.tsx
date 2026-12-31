@@ -8,6 +8,7 @@ import {
   ScaleIcon,
   ShieldHalvedIcon,
   ShieldIcon,
+  SpinnerIcon,
   SquareCheckIcon,
   SquareIcon,
   TrophyIcon
@@ -64,16 +65,23 @@ const RecordLine: React.FC<Props> = ({
 
   const valueText = recordDataToText(data.data);
   const hostLabel = relativeRecordName(data.name, zoneName);
+  const busy = statusLoading || deleteLoading;
 
   return (
     <>
     <div
-      className={styles.record}
+      className={cx(styles.record, busy && styles.recordBusy)}
+      aria-busy={busy || undefined}
       style={{ borderColor: checked ? 'rgb(22, 93, 255)' : undefined }}
     >
       <div className={styles.recordHeader}>
         <span>{hostLabel}</span>
-        <span>{data.type}</span>
+        <div className={styles.recordHeaderRight}>
+          {busy && (
+            <SpinnerIcon className={cx('np-spin', styles.recordSpinner)} />
+          )}
+          <span>{data.type}</span>
+        </div>
       </div>
       <div className={styles.recordBody}>
         <div className={styles.recordBodyValue}>

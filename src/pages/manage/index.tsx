@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, RadioGroup, RefreshIcon, SpinnerIcon } from '$components/ui';
 import cx from 'classnames';
 import ButtonMine from '$components/button';
+import { EmptyState, ErrorState, RecordCardSkeleton } from '$components/state';
 import WaterFall from '$components/waterfall';
 import { getCurrentProvider } from '$dns/account';
 import { defaultCapabilities } from '$dns/capabilities';
@@ -23,11 +24,14 @@ import styles from './index.module.scss';
 
 const BATCH_CONCURRENCY = 3;
 const FALLBACK_CAPABILITIES = defaultCapabilities();
+const SKELETON_KEYS = Array.from({ length: 6 }, (_, index) => index);
 
 interface BatchOutcome {
   id: string;
   error?: DNSError;
 }
+
+type LoadPhase = 'loading' | 'ready' | 'error';
 
 const ManagePage: React.FC = () => {
   const navigate = useNavigate();
@@ -39,7 +43,9 @@ const ManagePage: React.FC = () => {
   const [zoneName, setZoneName] = useState(zoneId);
   const [defaultTTL, setDefaultTTL] = useState<number | undefined>();
   const [originRecords, setOriginRecords] = useState<DNSRecord[]>([]);
-  const [init, setInit] = useState(false);
+  const [phase, setPhase] = useState<LoadPhase>('loading');
+  const [errorText, setErrorText] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   const capabilities = useMemo(
     () =>
@@ -59,14 +65,15 @@ const ManagePage: React.FC = () => {
     setOriginRecords(
       res.data.sort((a, b) => recordListSorter(a, b, zoneName))
     );
-    setInit(true);
     return true;
   }, [provider, zoneId, zoneName]);
 
   useEffect(() => {
     let living = true;
+
     (async () => {
       const p = await getCurrentProvider();
+      if (!living) return;
       if (!p) {
         navigate('/setting', { replace: true });
         return;
@@ -87,17 +94,25 @@ const ManagePage: React.FC = () => {
       if (!living) return;
       if (!recRes.ok) {
         reportProviderError(recRes.error, '加载');
+        setErrorText(recRes.error.message);
+        setPhase('error');
         return;
       }
       setOriginRecords(
         recRes.data.sort((a, b) => recordListSorter(a, b, resolvedZoneName))
       );
-      setInit(true);
+      setPhase('ready');
     })();
     return () => {
       living = false;
     };
-  }, [zoneId, navigate]);
+  }, [zoneId, navigate, reloadKey]);
+
+  const reload = () => {
+    setPhase('loading');
+    setErrorText('');
+    setReloadKey((key) => key + 1);
+  };
 
   const recordList = useMemo(
     () => filterRecordsBySubDomain(originRecords, zoneName, subDomain),
@@ -112,7 +127,7 @@ const ManagePage: React.FC = () => {
   const [inRefresh, setInRefresh] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRefresh = () => {
-    if (timerRef.current !== null) return;
+    if (timerRef.current !== null || phase !== 'ready') return;
     setInRefresh(true);
     timerRef.current = setTimeout(async () => {
       try {
@@ -334,7 +349,18 @@ const ManagePage: React.FC = () => {
     [recordList, renderItem]
   );
 
-  const showBatchActions = isMultiMode && Boolean(capabilities);
+  const renderSkeleton = (
+    <WaterFall<number>
+      dataSource={SKELETON_KEYS}
+      render={() => (
+        <div className={styles.listItem}>
+          <RecordCardSkeleton />
+        </div>
+      )}
+    />
+  );
+
+  const showBatchActions = isMultiMode && Boolean(capabilities) && phase === 'ready';
 
   return (
     <div className={styles.container}>
@@ -351,12 +377,20 @@ const ManagePage: React.FC = () => {
         <div className={styles.filterRight}>
           <Button
             variant='primary'
-            disabled={!provider}
+            disabled={!provider || phase !== 'ready'}
             onClick={() => setAddModalVisible(true)}
           >
             添加解析记录
           </Button>
-          <div className={styles.filterRefresh} onClick={onRefresh}>
+          <div
+            className={cx(
+              styles.filterRefresh,
+              phase !== 'ready' && styles.filterRefreshDisabled
+            )}
+            aria-label='刷新解析记录'
+            role='button'
+            onClick={onRefresh}
+          >
             {inRefresh ? (
               <SpinnerIcon className='np-spin' />
             ) : (
@@ -365,7 +399,58 @@ const ManagePage: React.FC = () => {
           </div>
         </div>
       </div>
-      {init ? renderWaterFall : null}
+
+      {inRefresh && (
+        <div className={styles.refreshBar} role='status' aria-live='polite'>
+          <SpinnerIcon className='np-spin' />
+          <span>正在同步最新解析记录...</span>
+        </div>
+      )}
+
+      {phase === 'loading' && (
+        <div aria-busy='true' aria-label='正在加载解析记录'>
+          {renderSkeleton}
+        </div>
+      )}
+
+      {phase === 'error' && (
+        <ErrorState
+          title='解析记录加载失败'
+          message={errorText}
+          onRetry={reload}
+        />
+      )}
+
+      {phase === 'ready' && (
+        <div className={cx(inRefresh && styles.listRefreshing)}>
+          {originRecords.length === 0 ? (
+            <EmptyState
+              title='暂无解析记录'
+              description='这个域名下还没有任何解析记录，添加第一条记录开始配置解析。'
+              action={
+                <Button
+                  variant='primary'
+                  onClick={() => setAddModalVisible(true)}
+                >
+                  添加解析记录
+                </Button>
+              }
+            />
+          ) : recordList.length === 0 ? (
+            <EmptyState
+              variant='search'
+              title='没有匹配的解析记录'
+              description={`当前筛选的主机记录为「${subDomain}」，切换到其他主机记录或查看全部。`}
+              action={
+                <Button onClick={() => changeSubdomain('')}>查看全部记录</Button>
+              }
+            />
+          ) : (
+            renderWaterFall
+          )}
+        </div>
+      )}
+
       <div
         className={cx(
           styles.multiWrapper,

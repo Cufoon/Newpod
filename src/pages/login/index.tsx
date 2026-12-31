@@ -154,6 +154,7 @@ const LoginPage: React.FC = () => {
   const [providerId, setProviderId] = useState<string>(descriptors[0]?.id ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [hasAccount, setHasAccount] = useState(false);
+  const [accountsReady, setAccountsReady] = useState(false);
 
   const descriptor =
     descriptors.find((item) => item.id === providerId) ?? descriptors[0];
@@ -162,7 +163,10 @@ const LoginPage: React.FC = () => {
     let living = true;
     (async () => {
       const accounts = await getCurrentAccountList();
-      if (living) setHasAccount(accounts.length > 0);
+      if (living) {
+        setHasAccount(accounts.length > 0);
+        setAccountsReady(true);
+      }
     })();
     return () => {
       living = false;
@@ -234,7 +238,7 @@ const LoginPage: React.FC = () => {
         </div>
         <div className={styles.titleHint}>统一管理你的多供应商域名解析</div>
 
-        {hasAccount && (
+        {hasAccount && accountsReady && (
           <Button
             variant='text'
             size='small'

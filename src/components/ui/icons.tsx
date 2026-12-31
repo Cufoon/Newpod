@@ -189,3 +189,33 @@ export const PlugIcon: FC<IconProps> = (props) => (
     <path d='M12 18v4' />
   </svg>
 );
+
+export const InboxIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M4 4h16l2 10v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5L4 4z' />
+    <path d='M3 14h5l1.5 2.5h5L16 14h5' />
+  </svg>
+);
+
+export const GlobeIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='M3 12h18' />
+    <path d='M12 3a13 13 0 0 1 0 18 13 13 0 0 1 0-18z' />
+  </svg>
+);
+
+export const AlertIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='12' cy='12' r='9' />
+    <path d='M12 8v5' />
+    <circle cx='12' cy='16.5' r='1' fill='currentColor' stroke='none' />
+  </svg>
+);
+
+export const SearchIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <circle cx='11' cy='11' r='7' />
+    <path d='m20 20-3.6-3.6' />
+  </svg>
+);

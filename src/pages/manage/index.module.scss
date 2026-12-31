@@ -62,7 +62,31 @@
       outline: none;
       box-shadow: 0 0 0 3px var(--np-brand-ring);
     }
+
+    &-disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
   }
+}
+
+.refresh-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--np-space-2);
+  margin-bottom: var(--np-space-3);
+  padding: var(--np-space-2) var(--np-space-3);
+  border-radius: var(--np-radius-sm);
+  background: var(--np-brand-tint);
+  color: var(--np-brand);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.list-refreshing {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 160ms ease;
 }
 
 .list-item {

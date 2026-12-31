@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Footer from '$components/footer';
 import Navbar from '$components/nav';
+import { LoadingState } from '$components/state';
 import { getAccountSelection } from '$dns/account';
 import styles from './app.module.scss';
 
@@ -24,17 +25,18 @@ const App: React.FC = () => {
     };
   }, [navigate]);
 
+  if (!init) {
+    return <LoadingState text='正在载入 DNS Panel...' fullscreen />;
+  }
+
   return (
-    (init && (
-      <div className={styles.appLayout}>
-        <Navbar />
-        <div className={styles.appContent}>
-          <Outlet />
-        </div>
-        <Footer />
+    <div className={styles.appLayout}>
+      <Navbar />
+      <div className={styles.appContent}>
+        <Outlet />
       </div>
-    )) ||
-    null
+      <Footer />
+    </div>
   );
 };
 
