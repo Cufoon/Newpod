@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Button,
@@ -32,33 +32,28 @@ const Nav: React.FC = () => {
   const [currentId, setCurrentId] = useState<string>('');
   const [accountsLoading, setAccountsLoading] = useState(true);
 
-  const refreshAccounts = async () => {
+  const loadSeqRef = useRef(0);
+  const refreshAccounts = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    await Promise.resolve();
+    if (seq !== loadSeqRef.current) return;
     setAccountsLoading(true);
     const [list, selectionId] = await Promise.all([
       getCurrentAccountList(),
       getCurrentSelectionId()
     ]);
+    if (seq !== loadSeqRef.current) return;
     setAccounts(list);
     setCurrentId(selectionId);
     setAccountsLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
-    let living = true;
-    (async () => {
-      const [list, selectionId] = await Promise.all([
-        getCurrentAccountList(),
-        getCurrentSelectionId()
-      ]);
-      if (!living) return;
-      setAccounts(list);
-      setCurrentId(selectionId);
-      setAccountsLoading(false);
-    })();
+    void refreshAccounts();
     return () => {
-      living = false;
+      loadSeqRef.current += 1;
     };
-  }, []);
+  }, [refreshAccounts]);
 
   const reloadHome = () => {
     navigate('/', { replace: true });

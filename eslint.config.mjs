@@ -9,19 +9,7 @@ export default [
     languageOptions: {
       parser: tsParser,
       ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: {
-        window: 'readonly',
-        document: 'readonly',
-        console: 'readonly',
-        crypto: 'readonly',
-        TextEncoder: 'readonly',
-        setTimeout: 'readonly',
-        clearTimeout: 'readonly',
-        URL: 'readonly',
-        URLSearchParams: 'readonly',
-        FormData: 'readonly'
-      }
+      sourceType: 'module'
     },
     plugins: {
       '@typescript-eslint': tsPlugin,
@@ -30,6 +18,7 @@ export default [
     rules: {
       ...tsPlugin.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
+      // TypeScript 编译器负责未定义标识符检查；ESLint 的 no-undef 会误报类型名
       'no-undef': 'off',
       '@typescript-eslint/no-unused-vars': [
         'error',

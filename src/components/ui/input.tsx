@@ -114,7 +114,7 @@ export const InputNumber: React.FC<InputNumberProps> = ({
         }
         const parsed = Number(raw);
         if (!Number.isFinite(parsed)) return;
-        onValueChange?.(Math.trunc(parsed));
+        onValueChange?.(parsed);
       }}
       onBlur={(event) => {
         if (value !== null && value !== undefined) {

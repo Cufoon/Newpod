@@ -21,6 +21,7 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node"],
     "paths": {
+      "@/*": ["./src/*"],
       "$assets/*": ["./src/assets/*"],
       "$dns/*": ["./src/dns/*"],
       "$components/*": ["./src/components/*"],

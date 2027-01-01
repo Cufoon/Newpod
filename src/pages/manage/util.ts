@@ -1,8 +1,14 @@
 import { relativeRecordName } from '$dns/record-data';
 import type { DNSRecord } from '$dns/types';
+import {
+  CERT_GROUP,
+  defaultRecordGrouping,
+  isEmailRecord,
+  MAIL_GROUP,
+  type RecordGroupingConfig
+} from './grouping';
 
-export const MAIL_GROUP = 'cufoon_newpod_mail_service';
-export const CERT_GROUP = 'cufoon_newpod_cert_service';
+export { CERT_GROUP, isEmailRecord, MAIL_GROUP };
 
 const TYPE_ORDER = ['NS', 'A', 'AAAA', 'HTTPS', 'SVCB', 'MX', 'CNAME', 'TXT', 'CAA', 'SRV'];
 
@@ -34,28 +40,17 @@ export const recordListSorter = (
   return commonSorterType(a, b);
 };
 
-const exceptedDomains = new Set([
-  '_domainkey',
-  '_acme-challenge',
-  'cufoon-newpod-mail-service',
-  'cufoon-newpod-cert-application'
-]);
+export const isExceptedSubDomain = (
+  label: string,
+  config: RecordGroupingConfig = defaultRecordGrouping
+): boolean =>
+  label.startsWith('_') ||
+  config.exceptedLabels.includes(label.toLowerCase());
 
-export const isExceptedSubDomain = (label: string): boolean =>
-  label.startsWith('_') || exceptedDomains.has(label.toLowerCase());
-
-export const notExceptedSubDomain = (label: string): boolean =>
-  !isExceptedSubDomain(label);
-
-export const isEmailRecord = (record: DNSRecord): boolean => {
-  const value = record.data.kind === 'single' ? record.data.value : '';
-  return (
-    record.type === 'MX' ||
-    record.name.toLowerCase().includes('_domainkey') ||
-    record.name.toLowerCase().startsWith('feishu') ||
-    value.startsWith('v=spf1')
-  );
-};
+export const notExceptedSubDomain = (
+  label: string,
+  config?: RecordGroupingConfig
+): boolean => !isExceptedSubDomain(label, config);
 
 /** 取相对主机记录的第一段，作为子域名分组标签 */
 export const firstLabelOfRecord = (
@@ -70,39 +65,39 @@ export const firstLabelOfRecord = (
 export const filterRecordsBySubDomain = (
   records: DNSRecord[],
   zoneName: string,
-  subDomain: string
+  subDomain: string,
+  config: RecordGroupingConfig = defaultRecordGrouping
 ): DNSRecord[] => {
   if (subDomain === '') return records;
-  if (subDomain === MAIL_GROUP) return records.filter(isEmailRecord);
-  if (subDomain === CERT_GROUP) {
-    return records.filter((record) =>
-      record.name.toLowerCase().startsWith('_acme-challenge')
-    );
-  }
+  const virtual = config.virtualGroups.find((group) => group.value === subDomain);
+  if (virtual) return records.filter(virtual.match);
   return records.filter((record) => {
     const label = firstLabelOfRecord(record, zoneName);
     return (
       label === subDomain &&
-      notExceptedSubDomain(label) &&
-      !isEmailRecord(record)
+      notExceptedSubDomain(label, config) &&
+      !isEmailRecord(record, config)
     );
   });
 };
 
 export const buildSubDomainOptions = (
   records: DNSRecord[],
-  zoneName: string
+  zoneName: string,
+  config: RecordGroupingConfig = defaultRecordGrouping
 ): { label: string; value: string; disabled?: boolean }[] => {
   const result: { label: string; value: string; disabled?: boolean }[] = [
     { label: '全部', value: '' },
     { label: '主域名', value: '@' },
-    { label: '邮箱', value: MAIL_GROUP },
-    { label: '证书', value: CERT_GROUP }
+    ...config.virtualGroups.map((group) => ({
+      label: group.label,
+      value: group.value
+    }))
   ];
   const seen = new Set<string>(['', '@']);
   for (const record of records) {
     const label = firstLabelOfRecord(record, zoneName);
-    if (notExceptedSubDomain(label) && !seen.has(label)) {
+    if (notExceptedSubDomain(label, config) && !seen.has(label)) {
       seen.add(label);
       result.push({ label, value: label });
     }
@@ -111,8 +106,9 @@ export const buildSubDomainOptions = (
   if (wwwIdx > 2) {
     [result[2], result[wwwIdx]] = [result[wwwIdx], result[2]];
   }
+  const pinnedCount = 2 + config.virtualGroups.length;
   return [
-    ...result.slice(0, 4),
-    ...result.slice(4).sort((a, b) => a.value.localeCompare(b.value))
+    ...result.slice(0, pinnedCount),
+    ...result.slice(pinnedCount).sort((a, b) => a.value.localeCompare(b.value))
   ];
 };

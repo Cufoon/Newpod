@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import cx from 'classnames';
-import { Button as UiButton, Modal, Popconfirm } from '$components/ui';
+import { Button, Modal, Popconfirm } from '$components/ui';
 import {
   ArrowDownCircleIcon,
   ClockIcon,
@@ -13,7 +13,6 @@ import {
   SquareIcon,
   TrophyIcon
 } from '$components/ui/icons';
-import Button from '$components/button';
 import Status from '$components/status';
 import InfoLine from './info-line';
 import { relativeRecordName, recordDataToText } from '$dns/record-data';
@@ -25,6 +24,7 @@ interface Props {
   data: DNSRecord;
   zoneName: string;
   capabilities: ProviderCapabilities;
+  checked: boolean;
   multiAdd: (id: string) => void;
   multiDelete: (id: string) => void;
   setRecordEnabled: (id: string, enabled: boolean) => Promise<unknown>;
@@ -37,6 +37,7 @@ const RecordLine: React.FC<Props> = ({
   data,
   zoneName,
   capabilities,
+  checked,
   multiAdd,
   multiDelete,
   setRecordEnabled,
@@ -44,11 +45,17 @@ const RecordLine: React.FC<Props> = ({
   modifyRecord,
   deleteRecord
 }) => {
-  const [checked, setChecked] = useState(false);
   const [statusLoading, setStatusLoading] = useState(false);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [detailVisible, setDetailVisible] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    []
+  );
 
   const runWithGuard = async (fn: () => Promise<unknown>, setLoading: (v: boolean) => void) => {
     if (timerRef.current !== null) return;
@@ -225,7 +232,6 @@ const RecordLine: React.FC<Props> = ({
             onClick={() => {
               if (checked) multiDelete(data.id);
               else multiAdd(data.id);
-              setChecked((prev) => !prev);
             }}
           >
             {checked ? <SquareCheckIcon /> : <SquareIcon />}
@@ -246,7 +252,7 @@ const RecordLine: React.FC<Props> = ({
                 runWithGuard(() => deleteRecord(data.id), setDeleteLoading)
               }
             >
-              <Button loading={deleteLoading} color={'hsl(0, 38%, 60%)'}>
+              <Button size='small' danger loading={deleteLoading}>
                 删除
               </Button>
             </Popconfirm>
@@ -265,10 +271,9 @@ const RecordLine: React.FC<Props> = ({
                 }
               >
                 <Button
+                  size='small'
+                  tone={data.enabled ? 'warning' : 'success'}
                   loading={statusLoading}
-                  color={
-                    data.enabled ? 'hsl(39, 38%, 60%)' : 'hsl(120, 38%, 60%)'
-                  }
                 >
                   {data.enabled ? '暂停解析' : '继续解析'}
                 </Button>
@@ -293,10 +298,9 @@ const RecordLine: React.FC<Props> = ({
                 }
               >
                 <Button
+                  size='small'
+                  tone={data.proxied ? 'warning' : 'success'}
                   loading={statusLoading}
-                  color={
-                    data.proxied ? 'hsl(39, 38%, 60%)' : 'hsl(120, 38%, 60%)'
-                  }
                 >
                   {data.proxied ? '关闭代理' : '开启代理'}
                 </Button>
@@ -304,7 +308,12 @@ const RecordLine: React.FC<Props> = ({
             </div>
           )}
           <div className={styles.recordFooterItem}>
-            <Button onClick={() => !checked && modifyRecord(data)}>修改</Button>
+            <Button
+              size='small'
+              onClick={() => !checked && modifyRecord(data)}
+            >
+              修改
+            </Button>
           </div>
         </div>
       </div>
@@ -314,12 +323,9 @@ const RecordLine: React.FC<Props> = ({
       title='记录值详情'
       onCancel={() => setDetailVisible(false)}
       footer={
-        <UiButton
-          variant='primary'
-          onClick={() => setDetailVisible(false)}
-        >
+        <Button variant='primary' onClick={() => setDetailVisible(false)}>
           知道了
-        </UiButton>
+        </Button>
       }
     >
       <div className={styles.recordBodyValueBody}>{valueText}</div>

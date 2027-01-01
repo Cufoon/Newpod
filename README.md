@@ -12,7 +12,7 @@ pnpm lint         # 代码检查
 pnpm build        # tsc 类型检查 + 生产构建
 ```
 
-使用 **hash 路由**，生产构建默认部署在 `/newpod/` 子目录（`VITE_BASE` 可覆盖），静态资源与 API 前缀均基于 `import.meta.env.BASE_URL` 生成，因此 `/newpod` 与 `/newpod/` 均可直接访问并自动补齐尾斜杠。
+使用 **hash 路由**，生产构建默认部署在 `/newpod/` 子目录（`VITE_BASE` 可覆盖），静态资源、API 前缀以及无尾斜杠自动补斜杠脚本均跟随 `VITE_BASE` 生成，因此 `/newpod` 与 `/newpod/` 均可直接访问。
 
 部署时只需在反向代理上转发两条路径（开发模式下为 `/api`、`/cloudflare-api`）：
 
@@ -41,8 +41,14 @@ src/
 │   └── providers/
 │       ├── dnspod/                # 腾讯云 DNSPod：TC3 签名、API、DTO、mapper、Provider
 │       └── cloudflare/            # Cloudflare：API、DTO、mapper、Provider
-└── pages/ components/ hooks/      # 只面向领域模型与 capabilities 编程
+├── components/
+│   ├── ui/                        # 自研基础组件与内联 SVG 图标（无组件库/图标库依赖）
+│   ├── state/                     # EmptyState / ErrorState / LoadingState / Skeleton 与卡片骨架
+│   ├── status/ nav/ waterfall/ footer/
+└── pages/ hooks/                  # 只面向领域模型与 capabilities 编程
 ```
+
+开发代理支持 `USE_LOCAL_PROXY=true` + `PROXY_URL=http(s)://...`（或 socks5）走本地正向代理，由 `http-proxy-agent` / `https-proxy-agent` 实现。
 
 ### 关键抽象
 
@@ -131,4 +137,7 @@ export const myDnsDescriptor: ProviderDescriptor = {
 - 领域层前置校验 IPv4/IPv6、主机名、结构化记录值、TTL 与能力约束，减少无效提交。
 - 账户模型改为 `providerId + credentials`，自动迁移旧版本地存储；支持添加多个账户、顶部切换账户，以及「全部账户」聚合虚拟账户（合并所有账户的域名列表，操作按 zoneId 自动路由回所属账户，单个账户异常不影响其余账户展示）。
 - 修复登录页在出现纵向滚动条时的横向溢出问题。
-- 补齐 43 个单元与 Provider 集成测试、GitHub Actions CI、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）。
+- 完全移除 Arco Design、FontAwesome 与 qs，基础控件与图标改为自研实现；统一 CSS 设计令牌与透明顶栏，重做添加/修改解析记录表单。
+- 补齐空白态、错误重试态、应用启动与账户弹窗过渡态、域名与记录卡片骨架屏、手动刷新提示及单条操作 busy 反馈。
+- 站点级主机分组预设（邮箱、证书等）集中在 `src/pages/manage/grouping.ts`，可按站点替换而不影响筛选与列表逻辑。
+- 补齐 47 个单元与 Provider 集成测试、ESLint flat config（修复原项目 ESLint 10 无法运行的问题）；仓库内提供 `.github/workflows/ci.yml`，因当前推送凭据缺少 `workflow` scope 尚未入库。

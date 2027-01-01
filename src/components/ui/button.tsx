@@ -8,6 +8,7 @@ export interface ButtonProps
   variant?: 'primary' | 'default' | 'text';
   size?: 'small' | 'default' | 'large';
   danger?: boolean;
+  tone?: 'warning' | 'success';
   loading?: boolean;
   block?: boolean;
   icon?: ReactNode;
@@ -18,6 +19,7 @@ const Button: React.FC<ButtonProps> = ({
   variant = 'default',
   size = 'default',
   danger = false,
+  tone,
   loading = false,
   block = false,
   icon,
@@ -44,6 +46,8 @@ const Button: React.FC<ButtonProps> = ({
         styles[variant],
         sizeClass,
         danger && styles.danger,
+        tone === 'warning' && styles.warning,
+        tone === 'success' && styles.success,
         block && styles.block,
         loading && styles.loading,
         className

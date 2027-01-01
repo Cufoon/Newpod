@@ -15,13 +15,13 @@ const Footer: React.FC<{ middle?: boolean }> = ({ middle }) => {
         className={styles.footerDescription}
         style={middle ? middleDescription : undefined}
       >
-        A way to manage your dnspod.
+        A way to manage your DNS across providers.
       </div>
       <div
         className={styles.footerCopyrightContainer}
         style={middle ? middleCopyright : undefined}
       >
-        <div className={styles.footerName}>Newpod</div>
+        <div className={styles.footerName}>DNS Panel</div>
         <div className={styles.footerCopyright}>
           <svg
             xmlns='http://www.w3.org/2000/svg'

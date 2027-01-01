@@ -14,7 +14,8 @@ const App: React.FC = () => {
     let living = true;
     (async () => {
       const selection = await getAccountSelection();
-      if (selection && living) {
+      if (!living) return;
+      if (selection) {
         setInit(true);
         return;
       }

@@ -2,11 +2,12 @@
 <html lang="zh-CN">
   <head>
     <script>
-      // 访问 /newpod（无尾斜杠）时补齐斜杠，保证相对资源与 hash 路由稳定
+      // 访问无尾斜杠的子路径时补齐斜杠，保证相对资源与 hash 路由稳定
       (function () {
-        if (window.location.pathname === '/newpod') {
+        var base = '__APP_BASE__';
+        if (base && window.location.pathname === base) {
           window.location.replace(
-            '/newpod/' + window.location.search + window.location.hash
+            base + '/' + window.location.search + window.location.hash
           );
         }
       })();
@@ -14,23 +15,22 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0"
     />
-    <meta name="theme-color" content="#f0f0f0" />
+    <meta name="theme-color" content="#f3f5f9" />
     <meta name="msapplication-TileColor" content="#000000" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="mask-icon" href="./safari-pinned-tab.svg" color="#000000" />
     <link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
-    <title>Newpod</title>
+    <title>DNS Panel</title>
     <style>
       html,
       body {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
-        background: rgb(240, 240, 240);
+        background: #f3f5f9;
       }
     </style>
   </head>

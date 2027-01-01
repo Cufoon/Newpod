@@ -98,3 +98,9 @@ interface DNSError {
 - 增删改记录时按编码的 `zoneId` 路由回所属账户的真实 Provider，记录返回值中的 `zoneId` 统一改写为聚合 id；
 - `capabilities` 取各账户能力并集作为兜底，同时实现可选契约 `capabilitiesFor(zoneId)`，让管理页按具体 Zone 所属账户获取准确能力；
 - 删除或重置账户时 `account.ts` 会自动规范化 `currentId`（例如只剩一个账户时退出聚合视图）。
+
+## 7. UI 分组预设与状态反馈
+
+主机记录的「邮箱」「证书」等虚拟分组以及保留标签、邮箱识别关键词属于站点级展示规则，集中放在 `src/pages/manage/grouping.ts` 的 `RecordGroupingConfig` 中。`filterRecordsBySubDomain` / `buildSubDomainOptions` 接受可选配置参数，默认使用 `defaultRecordGrouping`，更换站点预设无需改动筛选与瀑布流逻辑。
+
+页面加载与反馈使用 `src/components/state/` 的通用状态组件：首页与记录管理页通过 `phase: 'loading' | 'ready' | 'error'` 状态机切换骨架屏、空态与错误重试态；手动刷新只显示轻量同步条并减淡列表，避免整页闪白；单条与批量操作通过局部 busy 态与汇总提示反馈结果。

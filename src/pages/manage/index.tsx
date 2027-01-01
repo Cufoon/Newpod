@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, RadioGroup, RefreshIcon, SpinnerIcon } from '$components/ui';
 import cx from 'classnames';
-import ButtonMine from '$components/button';
 import { EmptyState, ErrorState, RecordCardSkeleton } from '$components/state';
 import WaterFall from '$components/waterfall';
 import { getCurrentProvider } from '$dns/account';
@@ -17,7 +16,9 @@ import RecordLine from './record';
 import RecordFormModal from './record-form';
 import {
   buildSubDomainOptions,
+  CERT_GROUP,
   filterRecordsBySubDomain,
+  MAIL_GROUP,
   recordListSorter
 } from './util';
 import styles from './index.module.scss';
@@ -39,6 +40,11 @@ const ManagePage: React.FC = () => {
   const zoneId = rawZoneId ? decodeURIComponent(rawZoneId) : '';
   const [searchQuery, setSearchQuery] = useSearchParams();
   const [subDomain, setSubDomain] = useState(searchQuery.get('subDomain') || '');
+  const [
+    multiSelectedId,
+    isMultiMode,
+    { insert: multiAdd, delete: multiDelete, clear: clearMultiSelectedId }
+  ] = useKeepOrderSet<string>();
   const [provider, setProvider] = useState<DNSProvider | null>(null);
   const [zoneName, setZoneName] = useState(zoneId);
   const [defaultTTL, setDefaultTTL] = useState<number | undefined>();
@@ -46,6 +52,15 @@ const ManagePage: React.FC = () => {
   const [phase, setPhase] = useState<LoadPhase>('loading');
   const [errorText, setErrorText] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [inRefresh, setInRefresh] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    []
+  );
 
   const capabilities = useMemo(
     () =>
@@ -111,6 +126,9 @@ const ManagePage: React.FC = () => {
   const reload = () => {
     setPhase('loading');
     setErrorText('');
+    setOriginRecords([]);
+    setInRefresh(false);
+    clearMultiSelectedId();
     setReloadKey((key) => key + 1);
   };
 
@@ -124,8 +142,6 @@ const ManagePage: React.FC = () => {
     [originRecords, zoneName]
   );
 
-  const [inRefresh, setInRefresh] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onRefresh = () => {
     if (timerRef.current !== null || phase !== 'ready') return;
     setInRefresh(true);
@@ -214,12 +230,6 @@ const ManagePage: React.FC = () => {
     },
     [removeRecord, loadRecords]
   );
-
-  const [
-    multiSelectedId,
-    isMultiMode,
-    { insert: multiAdd, delete: multiDelete, clear: clearMultiSelectedId }
-  ] = useKeepOrderSet<string>();
 
   const [multiLoading, setMultiLoading] = useState<string>('');
 
@@ -318,6 +328,7 @@ const ManagePage: React.FC = () => {
           data={item}
           zoneName={zoneName}
           capabilities={capabilities ?? FALLBACK_CAPABILITIES}
+          checked={multiSelectedId.includes(item.id)}
           multiAdd={multiAdd}
           multiDelete={multiDelete}
           setRecordEnabled={setRecordEnabled}
@@ -334,6 +345,7 @@ const ManagePage: React.FC = () => {
     [
       capabilities,
       zoneName,
+      multiSelectedId,
       multiAdd,
       multiDelete,
       setRecordEnabled,
@@ -382,13 +394,14 @@ const ManagePage: React.FC = () => {
           >
             添加解析记录
           </Button>
-          <div
+          <button
+            type='button'
             className={cx(
               styles.filterRefresh,
               phase !== 'ready' && styles.filterRefreshDisabled
             )}
             aria-label='刷新解析记录'
-            role='button'
+            disabled={phase !== 'ready' || inRefresh}
             onClick={onRefresh}
           >
             {inRefresh ? (
@@ -396,7 +409,7 @@ const ManagePage: React.FC = () => {
             ) : (
               <RefreshIcon />
             )}
-          </div>
+          </button>
         </div>
       </div>
 
@@ -459,22 +472,24 @@ const ManagePage: React.FC = () => {
       >
         <div className={cx(styles.multi, showBatchActions && styles.multiDisplay)}>
           <div className={styles.multiItem}>
-            <ButtonMine
+            <Button
+              size='small'
+              danger
               loading={multiLoading === 'delete'}
-              color={'hsl(0, 38%, 60%)'}
               onClick={() =>
                 runBatch('delete', removeRecord, '批量删除成功', '批量删除')
               }
             >
               删除
-            </ButtonMine>
+            </Button>
           </div>
           {capabilities?.canToggleEnabled && (
             <>
               <div className={styles.multiItem}>
-                <ButtonMine
+                <Button
+                  size='small'
+                  tone='warning'
                   loading={multiLoading === 'disable'}
-                  color={'hsl(39, 38%, 60%)'}
                   onClick={() =>
                     runBatch(
                       'disable',
@@ -485,12 +500,13 @@ const ManagePage: React.FC = () => {
                   }
                 >
                   暂停解析
-                </ButtonMine>
+                </Button>
               </div>
               <div className={styles.multiItem}>
-                <ButtonMine
+                <Button
+                  size='small'
+                  tone='success'
                   loading={multiLoading === 'enable'}
-                  color={'hsl(120, 38%, 60%)'}
                   onClick={() =>
                     runBatch(
                       'enable',
@@ -501,16 +517,17 @@ const ManagePage: React.FC = () => {
                   }
                 >
                   继续解析
-                </ButtonMine>
+                </Button>
               </div>
             </>
           )}
           {capabilities?.canToggleProxied && (
             <>
               <div className={styles.multiItem}>
-                <ButtonMine
+                <Button
+                  size='small'
+                  tone='warning'
                   loading={multiLoading === 'unproxy'}
-                  color={'hsl(39, 38%, 60%)'}
                   onClick={() =>
                     runBatch(
                       'unproxy',
@@ -521,12 +538,13 @@ const ManagePage: React.FC = () => {
                   }
                 >
                   关闭代理
-                </ButtonMine>
+                </Button>
               </div>
               <div className={styles.multiItem}>
-                <ButtonMine
+                <Button
+                  size='small'
+                  tone='success'
                   loading={multiLoading === 'proxy'}
-                  color={'hsl(120, 38%, 60%)'}
                   onClick={() =>
                     runBatch(
                       'proxy',
@@ -537,7 +555,7 @@ const ManagePage: React.FC = () => {
                   }
                 >
                   开启代理
-                </ButtonMine>
+                </Button>
               </div>
             </>
           )}
@@ -552,7 +570,14 @@ const ManagePage: React.FC = () => {
             loading={modalLoading}
             zoneName={zoneName}
             capabilities={capabilities ?? FALLBACK_CAPABILITIES}
-            initialHost={subDomain === '@' || subDomain === '' ? '@' : subDomain}
+            initialHost={
+              subDomain === '' ||
+              subDomain === '@' ||
+              subDomain === MAIL_GROUP ||
+              subDomain === CERT_GROUP
+                ? '@'
+                : subDomain
+            }
             defaultTTL={defaultTTL}
             onCancel={() => setAddModalVisible(false)}
             onSubmit={onAddSubmit}
