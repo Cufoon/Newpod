@@ -148,15 +148,17 @@ interface SkeletonProps {
   height?: string | number;
   radius?: string | number;
   className?: string;
+  style?: CSSProperties;
 }
 
 export const Skeleton: React.FC<SkeletonProps> = ({
   width,
   height,
   radius,
-  className
+  className,
+  style: extraStyle
 }) => {
-  const style: CSSProperties = {};
+  const style: CSSProperties = { ...extraStyle };
   if (width !== undefined) style.width = width;
   if (height !== undefined) style.height = height;
   if (radius !== undefined) style.borderRadius = radius;
@@ -166,20 +168,39 @@ export const Skeleton: React.FC<SkeletonProps> = ({
 export const ZoneCardSkeleton: React.FC = () => (
   <div className={styles.zoneCard} aria-hidden='true'>
     <div className={styles.zoneCardTop}>
-      <Skeleton width='62%' height={22} />
-      <Skeleton width={36} height={36} radius='var(--np-radius-sm)' />
+      <Skeleton width={34} height={34} radius='var(--np-radius-sm)' />
+      <Skeleton width='48%' height={18} />
+      <Skeleton width={46} height={22} radius={999} style={{ marginLeft: 'auto' }} />
     </div>
-    <div className={styles.zoneLines}>
-      {[0, 1, 2, 3].map((row) => (
-        <div className={styles.zoneLine} key={row}>
-          <Skeleton width='24%' height={12} />
-          <Skeleton width={`${42 + (row % 3) * 12}%`} height={12} />
-        </div>
-      ))}
+    <div className={styles.zoneCardMeta}>
+      <Skeleton width={82} height={20} radius={5} />
+      <Skeleton width={90} height={12} />
+    </div>
+    <div className={styles.zoneCardNote}>
+      <Skeleton width='56%' height={12} />
     </div>
     <div className={styles.zoneCardFooter}>
-      <Skeleton width={68} height={20} radius={999} />
+      <Skeleton width='42%' height={12} />
+      <Skeleton width={66} height={12} />
     </div>
+  </div>
+);
+
+export const RecordTableSkeleton: React.FC<{ rows?: number }> = ({
+  rows = 7
+}) => (
+  <div className={styles.recordTable} aria-hidden='true'>
+    {Array.from({ length: rows }, (_, index) => (
+      <div className={styles.recordTableRow} key={index}>
+        <Skeleton width={15} height={15} radius={4} />
+        <Skeleton width={12} height={14} />
+        <Skeleton width={40} height={20} radius={5} />
+        <Skeleton width={index % 3 === 0 ? '32%' : '24%'} height={13} />
+        <Skeleton width={54} height={12} />
+        <Skeleton width={58} height={22} radius={999} />
+        <Skeleton width={96} height={22} radius={6} style={{ marginLeft: 'auto' }} />
+      </div>
+    ))}
   </div>
 );
 

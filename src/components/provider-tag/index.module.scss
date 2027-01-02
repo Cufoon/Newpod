@@ -1,0 +1,48 @@
+.tag {
+  --np-tag-fg: var(--np-text-secondary);
+  --np-tag-bg: var(--np-surface-subtle);
+  --np-tag-dot: var(--np-text-muted);
+
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--np-tag-bg);
+  color: var(--np-tag-fg);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.dot {
+  --np-tag-dot: var(--np-text-muted);
+
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--np-tag-dot);
+}
+
+.toneCloudflare {
+  --np-tag-fg: #d2601a;
+  --np-tag-bg: #fff1e8;
+  --np-tag-dot: #f38020;
+}
+
+.toneDnspod {
+  --np-tag-fg: #165dff;
+  --np-tag-bg: #eaf2ff;
+  --np-tag-dot: #165dff;
+}
+
+.toneDefault {
+  --np-tag-fg: var(--np-text-secondary);
+  --np-tag-bg: var(--np-surface-subtle);
+  --np-tag-dot: var(--np-text-muted);
+}

@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import type { KeyboardEvent } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Button,
+  CloseIcon,
   DeleteIcon,
+  GlobeIcon,
   Modal,
   PlusIcon,
   Popconfirm,
+  SearchIcon,
   Select,
-  SettingsIcon,
-  UserIcon
+  SettingsIcon
 } from '$components/ui';
 import { EmptyState, Skeleton } from '$components/state';
+import { ProviderDot } from '$components/provider-tag';
 import {
   AGGREGATE_ACCOUNT_ID,
   clearAccounts,
@@ -27,6 +31,12 @@ import styles from './index.module.scss';
 
 const Nav: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryFromUrl = searchParams.get('q') ?? '';
+  const [draftQuery, setDraftQuery] = useState('');
+  const isHome = location.pathname === '/' || location.pathname === '/home';
+  const searchText = isHome ? queryFromUrl : draftQuery;
   const [visible, setVisible] = useState(false);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [currentId, setCurrentId] = useState<string>('');
@@ -54,6 +64,28 @@ const Nav: React.FC = () => {
       loadSeqRef.current += 1;
     };
   }, [refreshAccounts]);
+
+  const onSearchChange = (value: string) => {
+    if (!isHome) {
+      setDraftQuery(value);
+      return;
+    }
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) next.set('q', value);
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  };
+
+  const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'Enter' || isHome) return;
+    const next = searchText.trim();
+    navigate(next ? `/?q=${encodeURIComponent(next)}` : '/');
+  };
+
+  const currentAccount = accounts.find((item) => item.localId === currentId);
+  const aggregateDots = Array.from(
+    new Set(accounts.map((item) => item.providerId))
+  ).slice(0, 2);
 
   const reloadHome = () => {
     navigate('/', { replace: true });
@@ -127,30 +159,68 @@ const Nav: React.FC = () => {
           className={styles.appHeaderLogo}
           onClick={() => navigate('/')}
         >
-          DNS Panel
+          <span className={styles.appHeaderMark}>
+            <GlobeIcon />
+          </span>
+          <span>DNS Panel</span>
         </div>
         <div className={styles.appHeaderRight}>
-          {accounts.length > 1 && (
-            <Select
-              size='small'
-              value={currentId}
-              options={accountOptions}
-              onChange={onSwitchAccount}
-              className={styles.appHeaderAccounts}
+          <div className={styles.appHeaderSearch}>
+            <SearchIcon />
+            <input
+              type='search'
+              value={searchText}
+              placeholder='搜索域名、账户或备注…'
+              aria-label='搜索域名'
+              onChange={(event) => onSearchChange(event.target.value)}
+              onKeyDown={onSearchKeyDown}
             />
+            {searchText && (
+              <button
+                type='button'
+                className={styles.appHeaderSearchClear}
+                aria-label='清空搜索'
+                onClick={() => onSearchChange('')}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+          {accounts.length > 1 && (
+            <div className={styles.appHeaderAccountPicker}>
+              {currentId === AGGREGATE_ACCOUNT_ID ? (
+                <span className={styles.appHeaderAccountDots}>
+                  {aggregateDots.map((providerId) => (
+                    <ProviderDot key={providerId} providerId={providerId} />
+                  ))}
+                </span>
+              ) : (
+                <ProviderDot providerId={currentAccount?.providerId ?? ''} />
+              )}
+              <Select
+                size='small'
+                value={currentId}
+                options={accountOptions}
+                onChange={onSwitchAccount}
+                className={styles.appHeaderAccounts}
+              />
+            </div>
           )}
           {accounts.length === 1 && (
             <div className={styles.appHeaderAccountBadge} title='当前账户'>
-              <UserIcon />
+              <ProviderDot providerId={accounts[0].providerId} />
               <span>{accounts[0].label}</span>
             </div>
           )}
-          <div
+          <button
+            type='button'
             className={styles.appHeaderSetting}
+            title='账户与设置'
+            aria-label='账户与设置'
             onClick={onOpenSettings}
           >
-            <SettingsIcon style={{ fontSize: '24px' }} />
-          </div>
+            <SettingsIcon />
+          </button>
         </div>
       </div>
       <Modal
@@ -208,6 +278,34 @@ const Nav: React.FC = () => {
             />
           ) : (
             <div className={styles.appHeaderAccountList}>
+              {accounts.length > 1 && (
+                <div className={styles.appHeaderAccountRow}>
+                  <div className={styles.appHeaderAccountInfo}>
+                    <button
+                      type='button'
+                      className={styles.appHeaderAccountSwitch}
+                      onClick={() =>
+                        void onSwitchAccount(AGGREGATE_ACCOUNT_ID)
+                      }
+                    >
+                      <span className={styles.appHeaderAccountDots}>
+                        {aggregateDots.map((providerId) => (
+                          <ProviderDot key={providerId} providerId={providerId} />
+                        ))}
+                      </span>
+                      <span>全部账户 · 聚合视图</span>
+                      {currentId === AGGREGATE_ACCOUNT_ID && (
+                        <span className={styles.appHeaderAccountCurrent}>
+                          当前
+                        </span>
+                      )}
+                    </button>
+                    <div className={styles.appHeaderAccountMeta}>
+                      合并查看所有账户下的域名
+                    </div>
+                  </div>
+                </div>
+              )}
               {accounts.map((account) => {
                 const providerName =
                   getProviderDescriptor(account.providerId)?.name ??
@@ -216,14 +314,20 @@ const Nav: React.FC = () => {
                 return (
                   <div className={styles.appHeaderAccountRow} key={account.localId}>
                     <div className={styles.appHeaderAccountInfo}>
-                      <div className={styles.appHeaderAccountLabel}>
+                      <button
+                        type='button'
+                        className={styles.appHeaderAccountSwitch}
+                        disabled={isCurrent}
+                        onClick={() => void onSwitchAccount(account.localId)}
+                      >
+                        <ProviderDot providerId={account.providerId} />
                         <span>{account.label}</span>
                         {isCurrent && (
                           <span className={styles.appHeaderAccountCurrent}>
                             当前
                           </span>
                         )}
-                      </div>
+                      </button>
                       <div className={styles.appHeaderAccountMeta}>
                         {providerName}
                       </div>

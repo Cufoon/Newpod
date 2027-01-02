@@ -219,3 +219,24 @@ export const SearchIcon: FC<IconProps> = (props) => (
     <path d='m20 20-3.6-3.6' />
   </svg>
 );
+
+export const ChevronRightIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='m9 6 6 6-6 6' />
+  </svg>
+);
+
+export const GridViewIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <rect x='3' y='3' width='7' height='7' rx='1.5' />
+    <rect x='14' y='3' width='7' height='7' rx='1.5' />
+    <rect x='3' y='14' width='7' height='7' rx='1.5' />
+    <rect x='14' y='14' width='7' height='7' rx='1.5' />
+  </svg>
+);
+
+export const ListViewIcon: FC<IconProps> = (props) => (
+  <svg {...base(props)}>
+    <path d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01' />
+  </svg>
+);

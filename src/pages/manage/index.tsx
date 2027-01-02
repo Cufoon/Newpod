@@ -1,18 +1,40 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button, RadioGroup, RefreshIcon, SpinnerIcon } from '$components/ui';
 import cx from 'classnames';
-import { EmptyState, ErrorState, RecordCardSkeleton } from '$components/state';
+import {
+  Button,
+  ChevronRightIcon,
+  CloseIcon,
+  GridViewIcon,
+  ListViewIcon,
+  Modal,
+  PlusIcon,
+  RefreshIcon,
+  SearchIcon,
+  SpinnerIcon
+} from '$components/ui';
+import { ProviderTag } from '$components/provider-tag';
+import {
+  EmptyState,
+  ErrorState,
+  RecordCardSkeleton,
+  RecordTableSkeleton
+} from '$components/state';
+import Status from '$components/status';
 import WaterFall from '$components/waterfall';
-import { getCurrentProvider } from '$dns/account';
+import { getAccountSelection, getCurrentProvider } from '$dns/account';
 import { defaultCapabilities } from '$dns/capabilities';
+import { recordDataToText, relativeRecordName } from '$dns/record-data';
 import type { DNSProvider } from '$dns/provider';
+import { getProviderDescriptor } from '$dns/registry';
 import { fail, type DNSError, type Result } from '$dns/result';
-import type { CreateRecordInput, DNSRecord } from '$dns/types';
+import type { CreateRecordInput, DNSRecord, ZoneStatus } from '$dns/types';
+import { formatClock } from '$utils/format';
 import { GlobalMessage } from '$utils/message';
 import { reportProviderError } from '$utils/provider-error';
 import useKeepOrderSet from '$hooks/useKeepOrderSet';
 import RecordLine from './record';
+import RecordTableRow from './record-table';
 import RecordFormModal from './record-form';
 import {
   buildSubDomainOptions,
@@ -26,6 +48,7 @@ import styles from './index.module.scss';
 const BATCH_CONCURRENCY = 3;
 const FALLBACK_CAPABILITIES = defaultCapabilities();
 const SKELETON_KEYS = Array.from({ length: 6 }, (_, index) => index);
+const NARROW_QUERY = '(max-width: 960px)';
 
 interface BatchOutcome {
   id: string;
@@ -33,6 +56,7 @@ interface BatchOutcome {
 }
 
 type LoadPhase = 'loading' | 'ready' | 'error';
+type ViewMode = 'table' | 'card';
 
 const ManagePage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,13 +70,22 @@ const ManagePage: React.FC = () => {
     { insert: multiAdd, delete: multiDelete, clear: clearMultiSelectedId }
   ] = useKeepOrderSet<string>();
   const [provider, setProvider] = useState<DNSProvider | null>(null);
+  const [providerInfo, setProviderInfo] = useState({ id: '', name: '' });
   const [zoneName, setZoneName] = useState(zoneId);
+  const [zoneStatus, setZoneStatus] = useState<ZoneStatus>('unknown');
   const [defaultTTL, setDefaultTTL] = useState<number | undefined>();
   const [originRecords, setOriginRecords] = useState<DNSRecord[]>([]);
   const [phase, setPhase] = useState<LoadPhase>('loading');
   const [errorText, setErrorText] = useState('');
+  const [syncedAt, setSyncedAt] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [inRefresh, setInRefresh] = useState(false);
+  const [recordQuery, setRecordQuery] = useState('');
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
+  const [isNarrow, setIsNarrow] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(NARROW_QUERY).matches
+  );
+  const [detailText, setDetailText] = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -61,6 +94,15 @@ const ManagePage: React.FC = () => {
     },
     []
   );
+
+  useEffect(() => {
+    const media = window.matchMedia(NARROW_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsNarrow(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  const effectiveView: ViewMode = isNarrow ? 'card' : viewMode;
 
   const capabilities = useMemo(
     () =>
@@ -80,6 +122,7 @@ const ManagePage: React.FC = () => {
     setOriginRecords(
       res.data.sort((a, b) => recordListSorter(a, b, zoneName))
     );
+    setSyncedAt(formatClock(new Date()));
     return true;
   }, [provider, zoneId, zoneName]);
 
@@ -87,6 +130,7 @@ const ManagePage: React.FC = () => {
     let living = true;
 
     (async () => {
+      const selection = await getAccountSelection();
       const p = await getCurrentProvider();
       if (!living) return;
       if (!p) {
@@ -94,6 +138,22 @@ const ManagePage: React.FC = () => {
         return;
       }
       setProvider(p);
+
+      let resolvedProviderId = p.id;
+      let resolvedProviderName = p.name;
+      if (zoneId.startsWith('aggregate:')) {
+        const accountId = zoneId.split(':')[1];
+        const account = selection?.accounts.find(
+          (item) => item.localId === accountId
+        );
+        if (account) {
+          resolvedProviderId = account.providerId;
+          resolvedProviderName =
+            getProviderDescriptor(account.providerId)?.name ?? account.providerId;
+        }
+      }
+      setProviderInfo({ id: resolvedProviderId, name: resolvedProviderName });
+
       let resolvedZoneName = zoneId;
       const zoneRes = await p.listZones();
       if (!living) return;
@@ -102,6 +162,7 @@ const ManagePage: React.FC = () => {
         if (zone) {
           resolvedZoneName = zone.name;
           setZoneName(zone.name);
+          setZoneStatus(zone.status);
           setDefaultTTL(zone.defaultTTL);
         }
       }
@@ -116,6 +177,7 @@ const ManagePage: React.FC = () => {
       setOriginRecords(
         recRes.data.sort((a, b) => recordListSorter(a, b, resolvedZoneName))
       );
+      setSyncedAt(formatClock(new Date()));
       setPhase('ready');
     })();
     return () => {
@@ -141,6 +203,31 @@ const ManagePage: React.FC = () => {
     () => buildSubDomainOptions(originRecords, zoneName),
     [originRecords, zoneName]
   );
+
+  const tabCounts = useMemo(() => {
+    const result: Record<string, number> = {};
+    for (const option of subDomainList) {
+      result[option.value] = filterRecordsBySubDomain(
+        originRecords,
+        zoneName,
+        option.value
+      ).length;
+    }
+    return result;
+  }, [subDomainList, originRecords, zoneName]);
+
+  const visibleRecords = useMemo(() => {
+    const keyword = recordQuery.trim().toLowerCase();
+    if (!keyword) return recordList;
+    return recordList.filter((item) =>
+      [
+        relativeRecordName(item.name, zoneName),
+        item.type,
+        recordDataToText(item.data),
+        item.remark ?? ''
+      ].some((text) => text.toLowerCase().includes(keyword))
+    );
+  }, [recordList, recordQuery, zoneName]);
 
   const onRefresh = () => {
     if (timerRef.current !== null || phase !== 'ready') return;
@@ -321,6 +408,20 @@ const ManagePage: React.FC = () => {
     }
   };
 
+  const toggleCheck = useCallback(
+    (id: string) => {
+      if (multiSelectedId.includes(id)) multiDelete(id);
+      else multiAdd(id);
+    },
+    [multiSelectedId, multiAdd, multiDelete]
+  );
+
+  const openModify = useCallback((origin: DNSRecord) => {
+    setRecordToEdit(origin);
+    setModifyModalVisible(true);
+    return Promise.resolve();
+  }, []);
+
   const renderItem = useCallback(
     (item: DNSRecord) => (
       <div className={styles.listItem} key={item.id}>
@@ -333,11 +434,7 @@ const ManagePage: React.FC = () => {
           multiDelete={multiDelete}
           setRecordEnabled={setRecordEnabled}
           setRecordProxied={setRecordProxied}
-          modifyRecord={(origin) => {
-            setRecordToEdit(origin);
-            setModifyModalVisible(true);
-            return Promise.resolve();
-          }}
+          modifyRecord={openModify}
           deleteRecord={deleteRecord}
         />
       </div>
@@ -350,119 +447,243 @@ const ManagePage: React.FC = () => {
       multiDelete,
       setRecordEnabled,
       setRecordProxied,
+      openModify,
+      deleteRecord
+    ]
+  );
+
+  const renderTableRow = useCallback(
+    (item: DNSRecord) => (
+      <RecordTableRow
+        key={item.id}
+        data={item}
+        zoneName={zoneName}
+        capabilities={capabilities ?? FALLBACK_CAPABILITIES}
+        checked={multiSelectedId.includes(item.id)}
+        onToggleCheck={() => toggleCheck(item.id)}
+        setRecordEnabled={setRecordEnabled}
+        setRecordProxied={setRecordProxied}
+        modifyRecord={openModify}
+        deleteRecord={deleteRecord}
+        showDetail={setDetailText}
+      />
+    ),
+    [
+      zoneName,
+      capabilities,
+      multiSelectedId,
+      toggleCheck,
+      setRecordEnabled,
+      setRecordProxied,
+      openModify,
       deleteRecord
     ]
   );
 
   const renderWaterFall = useMemo(
-    () => (
-      <WaterFall<DNSRecord> dataSource={recordList} render={renderItem} />
-    ),
-    [recordList, renderItem]
+    () => <WaterFall<DNSRecord> dataSource={visibleRecords} render={renderItem} />,
+    [visibleRecords, renderItem]
   );
 
-  const renderSkeleton = (
-    <WaterFall<number>
-      dataSource={SKELETON_KEYS}
-      render={() => (
-        <div className={styles.listItem}>
-          <RecordCardSkeleton />
-        </div>
-      )}
-    />
+  const renderTable = (
+    <table className={styles.recordTable}>
+      <thead>
+        <tr>
+          <th className={styles.checkHeader} aria-label='选择' />
+          <th>主机</th>
+          <th>类型</th>
+          <th>记录值</th>
+          <th>TTL</th>
+          <th>状态</th>
+          <th className={styles.opsHeader}>操作</th>
+        </tr>
+      </thead>
+      <tbody>{visibleRecords.map(renderTableRow)}</tbody>
+    </table>
   );
+
+  const renderSkeleton =
+    effectiveView === 'table' ? (
+      <RecordTableSkeleton />
+    ) : (
+      <WaterFall<number>
+        dataSource={SKELETON_KEYS}
+        render={() => (
+          <div className={styles.listItem}>
+            <RecordCardSkeleton />
+          </div>
+        )}
+      />
+    );
 
   const showBatchActions = isMultiMode && Boolean(capabilities) && phase === 'ready';
 
   return (
-    <div className={styles.container}>
-      <div className={styles.filterBar}>
-        <div className={styles.filterLeft}>
-          <RadioGroup
-            className={styles.filterRadio}
-            size='large'
-            value={subDomain}
-            onChange={changeSubdomain}
-            options={subDomainList}
-          />
+    <div className={styles.pageRoot}>
+      <div className={styles.pageHead}>
+        <div>
+          <div className={styles.breadcrumb}>
+            域名
+            <ChevronRightIcon />
+            <span className={styles.crumbZone}>{zoneName}</span>
+            <ChevronRightIcon />
+            <span>解析记录</span>
+          </div>
+          <h1 className={styles.pageTitle}>{zoneName}</h1>
         </div>
-        <div className={styles.filterRight}>
+        <div className={styles.headActions}>
+          <Button
+            icon={<RefreshIcon className={inRefresh ? 'np-spin' : undefined} />}
+            disabled={phase !== 'ready' || inRefresh}
+            onClick={onRefresh}
+          >
+            同步
+          </Button>
           <Button
             variant='primary'
+            icon={<PlusIcon />}
             disabled={!provider || phase !== 'ready'}
             onClick={() => setAddModalVisible(true)}
           >
             添加解析记录
           </Button>
-          <button
-            type='button'
-            className={cx(
-              styles.filterRefresh,
-              phase !== 'ready' && styles.filterRefreshDisabled
-            )}
-            aria-label='刷新解析记录'
-            disabled={phase !== 'ready' || inRefresh}
-            onClick={onRefresh}
-          >
-            {inRefresh ? (
-              <SpinnerIcon className='np-spin' />
-            ) : (
-              <RefreshIcon />
-            )}
-          </button>
         </div>
       </div>
 
-      {inRefresh && (
-        <div className={styles.refreshBar} role='status' aria-live='polite'>
-          <SpinnerIcon className='np-spin' />
-          <span>正在同步最新解析记录...</span>
-        </div>
-      )}
-
-      {phase === 'loading' && (
-        <div aria-busy='true' aria-label='正在加载解析记录'>
-          {renderSkeleton}
-        </div>
-      )}
-
-      {phase === 'error' && (
-        <ErrorState
-          title='解析记录加载失败'
-          message={errorText}
-          onRetry={reload}
-        />
-      )}
-
-      {phase === 'ready' && (
-        <div className={cx(inRefresh && styles.listRefreshing)}>
-          {originRecords.length === 0 ? (
-            <EmptyState
-              title='暂无解析记录'
-              description='这个域名下还没有任何解析记录，添加第一条记录开始配置解析。'
-              action={
-                <Button
-                  variant='primary'
-                  onClick={() => setAddModalVisible(true)}
-                >
-                  添加解析记录
-                </Button>
-              }
+      <div className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitle}>
+            <Status status={zoneStatus} />
+            <ProviderTag
+              providerId={providerInfo.id}
+              name={providerInfo.name}
+              label={providerInfo.name}
             />
-          ) : recordList.length === 0 ? (
-            <EmptyState
-              variant='search'
-              title='没有匹配的解析记录'
-              description={`当前筛选的主机记录为「${subDomain}」，切换到其他主机记录或查看全部。`}
-              action={
-                <Button onClick={() => changeSubdomain('')}>查看全部记录</Button>
-              }
+            <span className={styles.panelMeta}>
+              共 {originRecords.length} 条记录 · 最近同步 {syncedAt || '--'}
+            </span>
+          </div>
+          <div className={styles.panelSearch}>
+            <SearchIcon />
+            <input
+              type='search'
+              value={recordQuery}
+              placeholder='搜索主机或记录值…'
+              aria-label='搜索解析记录'
+              onChange={(event) => setRecordQuery(event.target.value)}
             />
-          ) : (
-            renderWaterFall
+            {recordQuery && (
+              <button
+                type='button'
+                className={styles.panelSearchClear}
+                aria-label='清空记录搜索'
+                onClick={() => setRecordQuery('')}
+              >
+                <CloseIcon />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className={styles.filterBar}>
+          <div className={styles.tabs}>
+            {subDomainList.map((option) => (
+              <button
+                type='button'
+                key={option.value}
+                className={cx(styles.tab, subDomain === option.value && styles.tabActive)}
+                onClick={() => changeSubdomain(option.value)}
+                disabled={option.disabled}
+              >
+                {option.label}
+                <span>{tabCounts[option.value] ?? 0}</span>
+              </button>
+            ))}
+          </div>
+          {!isNarrow && (
+            <div className={styles.viewToggle} role='group' aria-label='视图切换'>
+              <button
+                type='button'
+                className={cx(styles.viewButton, effectiveView === 'table' && styles.viewButtonActive)}
+                aria-label='表格视图'
+                aria-pressed={effectiveView === 'table'}
+                onClick={() => setViewMode('table')}
+              >
+                <ListViewIcon />
+              </button>
+              <button
+                type='button'
+                className={cx(styles.viewButton, effectiveView === 'card' && styles.viewButtonActive)}
+                aria-label='卡片视图'
+                aria-pressed={effectiveView === 'card'}
+                onClick={() => setViewMode('card')}
+              >
+                <GridViewIcon />
+              </button>
+            </div>
           )}
         </div>
-      )}
+
+        {inRefresh && (
+          <div className={styles.refreshBar} role='status' aria-live='polite'>
+            <SpinnerIcon className='np-spin' />
+            <span>正在同步最新解析记录...</span>
+          </div>
+        )}
+
+        {phase === 'loading' && (
+          <div aria-busy='true' aria-label='正在加载解析记录'>
+            {renderSkeleton}
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <ErrorState
+            title='解析记录加载失败'
+            message={errorText}
+            onRetry={reload}
+          />
+        )}
+
+        {phase === 'ready' && (
+          <div className={cx(inRefresh && styles.listRefreshing)}>
+            {originRecords.length === 0 ? (
+              <EmptyState
+                title='暂无解析记录'
+                description='这个域名下还没有任何解析记录，添加第一条记录开始配置解析。'
+                action={
+                  <Button
+                    variant='primary'
+                    onClick={() => setAddModalVisible(true)}
+                  >
+                    添加解析记录
+                  </Button>
+                }
+              />
+            ) : recordList.length === 0 ? (
+              <EmptyState
+                variant='search'
+                title='没有匹配的解析记录'
+                description={`当前筛选的主机记录为「${subDomain}」，切换到其他主机记录或查看全部。`}
+                action={
+                  <Button onClick={() => changeSubdomain('')}>查看全部记录</Button>
+                }
+              />
+            ) : visibleRecords.length === 0 ? (
+              <EmptyState
+                variant='search'
+                title='没有匹配的解析记录'
+                description={`没有找到与「${recordQuery.trim()}」相关的主机、类型或记录值。`}
+                action={<Button onClick={() => setRecordQuery('')}>清空搜索</Button>}
+              />
+            ) : effectiveView === 'table' ? (
+              renderTable
+            ) : (
+              renderWaterFall
+            )}
+          </div>
+        )}
+      </div>
 
       <div
         className={cx(
@@ -471,6 +692,9 @@ const ManagePage: React.FC = () => {
         )}
       >
         <div className={cx(styles.multi, showBatchActions && styles.multiDisplay)}>
+          <span className={styles.multiCount}>
+            已选 <b>{multiSelectedId.length}</b> 条记录
+          </span>
           <div className={styles.multiItem}>
             <Button
               size='small'
@@ -561,6 +785,20 @@ const ManagePage: React.FC = () => {
           )}
         </div>
       </div>
+
+      <Modal
+        visible={Boolean(detailText)}
+        title='记录值详情'
+        onCancel={() => setDetailText('')}
+        footer={
+          <Button variant='primary' onClick={() => setDetailText('')}>
+            知道了
+          </Button>
+        }
+      >
+        <div className={styles.detailValue}>{detailText}</div>
+      </Modal>
+
       {provider && (
         <>
           <RecordFormModal

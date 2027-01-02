@@ -8,7 +8,122 @@
     flex-direction: column;
     align-items: stretch;
     margin: 0 auto;
-    padding: 0 var(--np-gutter) var(--np-space-5);
+    padding: 8px var(--np-gutter) var(--np-space-6);
+  }
+
+  &-page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--np-space-4);
+    margin-bottom: var(--np-space-4);
+  }
+
+  &-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: var(--np-space-1);
+    margin-bottom: var(--np-space-1);
+    font-size: 12px;
+    color: var(--np-text-muted);
+
+    svg {
+      font-size: 12px;
+    }
+
+    span {
+      color: var(--np-text-secondary);
+    }
+  }
+
+  &-title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    letter-spacing: -0.6px;
+    line-height: 1.25;
+    color: var(--np-text);
+  }
+
+  &-subtitle {
+    margin-top: var(--np-space-1);
+    font-size: 13px;
+    color: var(--np-text-secondary);
+  }
+
+  &-head-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--np-space-2);
+  }
+
+  &-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--np-space-2) 0;
+    margin-bottom: var(--np-space-5);
+    padding: 10px var(--np-space-4);
+    background: var(--np-surface);
+    border: 1px solid #e6ebf3;
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--np-text-secondary);
+  }
+
+  &-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-right: var(--np-space-5);
+    margin-right: var(--np-space-5);
+    border-right: 1px solid var(--np-border-subtle);
+    white-space: nowrap;
+
+    &:nth-child(4) {
+      border-right: 0;
+    }
+
+    b {
+      color: var(--np-text);
+      font-size: 14px;
+      font-weight: 700;
+    }
+  }
+
+  &-stat-sep {
+    margin: 0 2px;
+    color: var(--np-border-strong);
+  }
+
+  &-dot {
+    &-ok {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--np-success);
+    }
+
+    &-pause {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--np-warning);
+    }
+
+    &-pending {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #9aa6b8;
+    }
+  }
+
+  &-synced {
+    margin-left: auto;
+    color: var(--np-text-muted);
+    white-space: nowrap;
   }
 
   &-warning {
@@ -35,7 +150,7 @@
     width: 100%;
     box-sizing: border-box;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--np-space-4);
     align-items: stretch;
   }
@@ -50,6 +165,7 @@
         box-sizing: border-box;
         width: 100%;
         height: 100%;
+        min-height: 162px;
         background: var(--np-surface);
         border: 1px solid var(--np-border);
         border-radius: var(--np-radius);
@@ -66,8 +182,8 @@
 
         &:hover {
           border-color: #b7cbff;
-          box-shadow: var(--np-shadow-md);
-          transform: translateY(-2px);
+          box-shadow: 0 10px 26px rgba(22, 93, 255, 0.09);
+          transform: translateY(-1px);
         }
       }
     }
@@ -78,56 +194,115 @@
       box-sizing: border-box;
       width: 100%;
       display: flex;
-      justify-content: space-between;
       align-items: center;
       gap: var(--np-space-3);
-      border-bottom: 1px solid var(--np-border-subtle);
-      margin-bottom: var(--np-space-3);
-      padding-bottom: var(--np-space-3);
     }
 
     &-name {
       flex: 1 1 auto;
       min-width: 0;
       font-size: 17px;
-      font-weight: 700;
+      font-weight: 750;
       color: var(--np-text);
       line-height: 1.35;
-      letter-spacing: -0.2px;
+      letter-spacing: -0.35px;
       overflow-wrap: anywhere;
     }
 
     &-logo {
-      flex: 0 0 36px;
-      width: 36px;
-      height: 36px;
-      border-radius: var(--np-radius-sm);
+      flex: 0 0 34px;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
       border: 1px solid var(--np-border);
       background: var(--np-surface);
       padding: 2px;
       object-fit: contain;
     }
+  }
 
-    &-status-line {
+  &-card {
+    &-meta {
       width: 100%;
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
+      gap: var(--np-space-2);
+      margin-top: var(--np-space-4);
+      font-size: 12px;
+      color: var(--np-text-secondary);
+      min-width: 0;
+    }
+
+    &-note {
+      width: 100%;
       margin-top: var(--np-space-3);
+      padding-left: var(--np-space-3);
+      border-left: 2px solid #e9eef7;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--np-text-muted);
+    }
+
+    &-foot {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--np-space-3);
+      margin-top: auto;
       padding-top: var(--np-space-3);
       border-top: 1px solid var(--np-border-subtle);
+      font-size: 12px;
+      color: var(--np-text-muted);
     }
+
+    &-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      color: var(--np-brand);
+      font-weight: 600;
+      white-space: nowrap;
+
+      svg {
+        font-size: 13px;
+      }
+    }
+  }
+
+  &-meta-sep {
+    color: #cbd5e1;
+  }
+
+  &-account-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
-@media screen and (max-width: 576px) {
-  .home {
-    &-grid {
-      grid-template-columns: 1fr;
-      gap: var(--np-space-3);
-    }
+@media screen and (max-width: 1120px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
-    &-list-item-content {
-      padding: var(--np-space-4);
-    }
+@media screen and (max-width: 720px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--np-space-3);
+  }
+
+  .home-synced {
+    margin-left: 0;
+  }
+
+  .home-stat {
+    padding-right: var(--np-space-3);
+    margin-right: var(--np-space-3);
+  }
+
+  .home-list-item-content {
+    padding: var(--np-space-4);
   }
 }
