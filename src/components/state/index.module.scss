@@ -15,16 +15,18 @@
   border-radius: 6px;
   background: linear-gradient(
     90deg,
-    var(--np-border-subtle) 25%,
-    #e9eef7 50%,
-    var(--np-border-subtle) 75%
+    var(--np-border-subtle) 20%,
+    #edf2fa 50%,
+    var(--np-border-subtle) 80%
   );
   background-size: 200% 100%;
-  animation: shimmer 1.5s ease-in-out infinite;
+  animation: shimmer 1.6s var(--np-ease-in-out) infinite,
+    npFadeUp 220ms var(--np-ease-out) both;
 }
 
 .panel {
   width: 100%;
+  animation: npFadeUp var(--np-dur-slow) var(--np-ease-out) both;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -118,13 +120,20 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease,
-    background-color 150ms ease;
+  transition: border-color var(--np-dur-fast) var(--np-ease-in-out),
+    color var(--np-dur-fast) var(--np-ease-in-out),
+    background-color var(--np-dur-fast) var(--np-ease-in-out),
+    transform var(--np-dur-fast) var(--np-ease-out);
 
   &:hover {
+    transform: translateY(-1px);
     border-color: #b7cbff;
     color: var(--np-brand);
     background: var(--np-brand-soft);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.98);
   }
 
   &:focus-visible {
@@ -141,6 +150,7 @@
   padding: 24px var(--np-space-4);
   font-size: 13px;
   color: var(--np-text-secondary);
+  animation: npFadeUp var(--np-dur) var(--np-ease-out) both;
 
   &-icon {
     font-size: 18px;
@@ -259,6 +269,18 @@
     display: flex;
     align-items: center;
     gap: var(--np-space-2);
+  }
+}
+
+@keyframes npFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

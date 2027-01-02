@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getAccountSelection,
@@ -318,11 +319,14 @@ const HomePage: React.FC = () => {
               action={<Button onClick={clearSearch}>清空搜索</Button>}
             />
           ) : (
-            <div className={styles.homeGrid}>
-              {filteredZones.map((item) => (
+            <div className={styles.homeGrid} key={phase}>
+              {filteredZones.map((item, index) => (
                 <div
                   key={item.key}
                   className={styles.homeListItem}
+                  style={
+                    { '--np-enter-index': Math.min(index, 10) } as CSSProperties
+                  }
                   onClick={() =>
                     navigate(`/manage/${encodeURIComponent(item.zoneId)}/record`)
                   }

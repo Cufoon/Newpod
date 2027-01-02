@@ -9,8 +9,9 @@
   border-radius: var(--np-radius-sm);
   background: var(--np-surface);
   color: var(--np-text);
-  transition: border-color 150ms ease, box-shadow 150ms ease,
-    background-color 150ms ease;
+  transition: border-color var(--np-dur-fast) var(--np-ease-in-out),
+    box-shadow var(--np-dur) var(--np-ease-out),
+    background-color var(--np-dur-fast) var(--np-ease-in-out);
 
   &:hover:not(.disabled) {
     border-color: var(--np-border-strong);

@@ -12,6 +12,8 @@
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
+  transition: background-color var(--np-dur) var(--np-ease-in-out),
+    color var(--np-dur) var(--np-ease-in-out);
 }
 
 .statusDot {
@@ -20,4 +22,10 @@
   flex: 0 0 auto;
   border-radius: 50%;
   background: var(--np-tone);
+  transition: transform var(--np-dur-fast) var(--np-ease-spring),
+    background-color var(--np-dur) var(--np-ease-in-out);
+}
+
+.status:hover .statusDot {
+  transform: scale(1.25);
 }

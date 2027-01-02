@@ -1,5 +1,5 @@
 .row {
-  transition: background-color 140ms ease;
+  transition: background-color var(--np-dur-fast) var(--np-ease-in-out);
 
   &:hover {
     background: #fafbfd;
@@ -47,10 +47,17 @@
   border-radius: 4px;
   background: #fff;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition: border-color var(--np-dur-fast) var(--np-ease-in-out),
+    background-color var(--np-dur-fast) var(--np-ease-in-out),
+    transform var(--np-dur-fast) var(--np-ease-spring);
 
   &:hover {
     border-color: var(--np-brand);
+    transform: scale(1.06);
+  }
+
+  &:active {
+    transform: scale(0.92);
   }
 
   &:focus-visible {
@@ -71,6 +78,19 @@
   border-right: 2px solid #fff;
   border-bottom: 2px solid #fff;
   transform: rotate(42deg);
+  animation: npCheckPop 220ms var(--np-ease-spring) both;
+}
+
+@keyframes npCheckPop {
+  from {
+    opacity: 0;
+    transform: rotate(42deg) scale(0.3);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(42deg) scale(1);
+  }
 }
 
 .host-cell {
@@ -157,6 +177,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  transition: color var(--np-dur-fast) var(--np-ease-in-out);
 
   &:hover {
     color: var(--np-brand);

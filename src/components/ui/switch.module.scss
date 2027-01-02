@@ -10,7 +10,7 @@
   border-radius: 999px;
   background: #c9d2e0;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color var(--np-dur) var(--np-ease-in-out);
 
   &:focus-visible {
     outline: none;
@@ -36,9 +36,25 @@
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(20, 32, 60, 0.22);
-  transition: transform 160ms ease;
+  transition: transform var(--np-dur) var(--np-ease-spring);
+}
+
+.switch:hover:not(:disabled) .thumb {
+  transform: scale(1.08);
+}
+
+.switch:active:not(:disabled) .thumb {
+  transform: scale(0.92);
 }
 
 .checked .thumb {
   transform: translateX(18px);
+}
+
+.checked:hover:not(:disabled) .thumb {
+  transform: translateX(18px) scale(1.08);
+}
+
+.checked:active:not(:disabled) .thumb {
+  transform: translateX(18px) scale(0.92);
 }

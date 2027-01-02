@@ -7,6 +7,7 @@ interface ToastItem {
   id: number;
   type: ToastType;
   content: React.ReactNode;
+  closing?: boolean;
 }
 
 const ICONS: Record<ToastType, React.ReactNode> = {
@@ -40,7 +41,16 @@ const ICONS: Record<ToastType, React.ReactNode> = {
 const ToastView: React.FC<{ list: ToastItem[] }> = ({ list }) => (
   <div className='np-toast-stack' role='status' aria-live='polite'>
     {list.map((item) => (
-      <div key={item.id} className={`np-toast np-toast-${item.type}`}>
+      <div
+        key={item.id}
+        className={[
+          'np-toast',
+          `np-toast-${item.type}`,
+          item.closing ? 'np-toast-closing' : ''
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <span className='np-toast-icon'>{ICONS[item.type]}</span>
         <span className='np-toast-content'>{item.content}</span>
       </div>
@@ -51,6 +61,7 @@ const ToastView: React.FC<{ list: ToastItem[] }> = ({ list }) => (
 let root: Root | null = null;
 let items: ToastItem[] = [];
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
+const exitTimers = new Map<number, ReturnType<typeof setTimeout>>();
 let nextId = 1;
 
 const ensureRoot = (): Root => {
@@ -82,9 +93,20 @@ const push = (
       clearTimeout(timer);
       timers.delete(id);
     }
+    if (exitTimers.has(id)) return;
     if (!items.some((item) => item.id === id)) return;
-    items = items.filter((item) => item.id !== id);
+    items = items.map((item) =>
+      item.id === id ? { ...item, closing: true } : item
+    );
     render();
+    exitTimers.set(
+      id,
+      setTimeout(() => {
+        exitTimers.delete(id);
+        items = items.filter((item) => item.id !== id);
+        render();
+      }, 170)
+    );
   };
 
   if (duration > 0) {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import cx from 'classnames';
 import type { ReactElement, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Button from './button';
@@ -24,9 +25,24 @@ const Popconfirm: React.FC<PopconfirmProps> = ({
   children
 }) => {
   const [open, setOpen] = useState(false);
+  const [rendered, setRendered] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(false);
   const [position, setPosition] = useState({ left: 0, top: 0 });
   const triggerRef = useRef<HTMLSpanElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) setRendered(true);
+  }
+
+  useEffect(() => {
+    if (open || !rendered) return;
+    const timer = setTimeout(() => setRendered(false), 140);
+    return () => clearTimeout(timer);
+  }, [open, rendered]);
+
+  const closing = rendered && !open;
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -47,11 +63,11 @@ const Popconfirm: React.FC<PopconfirmProps> = ({
   }, []);
 
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!rendered) return;
     updatePosition();
     const frame = requestAnimationFrame(updatePosition);
     return () => cancelAnimationFrame(frame);
-  }, [open, updatePosition]);
+  }, [rendered, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -93,12 +109,12 @@ const Popconfirm: React.FC<PopconfirmProps> = ({
       >
         {children}
       </span>
-      {open &&
+      {rendered &&
         !disabled &&
         createPortal(
           <div
             ref={popupRef}
-            className={styles.popup}
+            className={cx(styles.popup, closing && styles.popupClosing)}
             style={{ left: position.left, top: position.top }}
             onClick={(event) => event.stopPropagation()}
           >

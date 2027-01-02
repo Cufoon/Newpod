@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import cx from 'classnames';
 import {
@@ -372,7 +373,14 @@ const ManagePage: React.FC = () => {
   const [recordToEdit, setRecordToEdit] = useState<DNSRecord | undefined>();
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [modifyModalVisible, setModifyModalVisible] = useState(false);
+  const [addSession, setAddSession] = useState(0);
+  const [modifySession, setModifySession] = useState(0);
   const [modalLoading, setModalLoading] = useState(false);
+
+  const openAddModal = () => {
+    setAddSession((session) => session + 1);
+    setAddModalVisible(true);
+  };
 
   const onAddSubmit = async (input: CreateRecordInput) => {
     if (!provider) return;
@@ -418,13 +426,18 @@ const ManagePage: React.FC = () => {
 
   const openModify = useCallback((origin: DNSRecord) => {
     setRecordToEdit(origin);
+    setModifySession((session) => session + 1);
     setModifyModalVisible(true);
     return Promise.resolve();
   }, []);
 
   const renderItem = useCallback(
-    (item: DNSRecord) => (
-      <div className={styles.listItem} key={item.id}>
+    (item: DNSRecord, index: number) => (
+      <div
+        className={styles.listItem}
+        key={item.id}
+        style={{ '--np-enter-index': Math.min(index, 8) } as CSSProperties}
+      >
         <RecordLine
           data={item}
           zoneName={zoneName}
@@ -543,7 +556,7 @@ const ManagePage: React.FC = () => {
             variant='primary'
             icon={<PlusIcon />}
             disabled={!provider || phase !== 'ready'}
-            onClick={() => setAddModalVisible(true)}
+            onClick={openAddModal}
           >
             添加解析记录
           </Button>
@@ -646,7 +659,10 @@ const ManagePage: React.FC = () => {
         )}
 
         {phase === 'ready' && (
-          <div className={cx(inRefresh && styles.listRefreshing)}>
+          <div
+            className={cx(inRefresh && styles.listRefreshing)}
+            key={effectiveView}
+          >
             {originRecords.length === 0 ? (
               <EmptyState
                 title='暂无解析记录'
@@ -654,7 +670,7 @@ const ManagePage: React.FC = () => {
                 action={
                   <Button
                     variant='primary'
-                    onClick={() => setAddModalVisible(true)}
+                    onClick={openAddModal}
                   >
                     添加解析记录
                   </Button>
@@ -685,12 +701,7 @@ const ManagePage: React.FC = () => {
         )}
       </div>
 
-      <div
-        className={cx(
-          styles.multiWrapper,
-          showBatchActions && styles.multiWrapperDisplay
-        )}
-      >
+      <div className={styles.multiWrapper}>
         <div className={cx(styles.multi, showBatchActions && styles.multiDisplay)}>
           <span className={styles.multiCount}>
             已选 <b>{multiSelectedId.length}</b> 条记录
@@ -802,7 +813,7 @@ const ManagePage: React.FC = () => {
       {provider && (
         <>
           <RecordFormModal
-            key={`add-${addModalVisible}`}
+            key={`add-${addSession}`}
             visible={addModalVisible}
             title='添加解析记录'
             loading={modalLoading}
@@ -821,7 +832,7 @@ const ManagePage: React.FC = () => {
             onSubmit={onAddSubmit}
           />
           <RecordFormModal
-            key={`modify-${recordToEdit?.id ?? ''}-${modifyModalVisible}`}
+            key={`modify-${modifySession}`}
             visible={modifyModalVisible}
             title='修改解析记录'
             loading={modalLoading}

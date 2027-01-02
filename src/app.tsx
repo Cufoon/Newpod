@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import Footer from '$components/footer';
 import Navbar from '$components/nav';
 import { LoadingState } from '$components/state';
@@ -9,6 +9,7 @@ import styles from './app.module.scss';
 const App: React.FC = () => {
   const [init, setInit] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     let living = true;
@@ -33,7 +34,7 @@ const App: React.FC = () => {
   return (
     <div className={styles.appLayout}>
       <Navbar />
-      <div className={styles.appContent}>
+      <div className={styles.appContent} key={location.pathname}>
         <Outlet />
       </div>
       <Footer />

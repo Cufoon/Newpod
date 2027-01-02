@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import cx from 'classnames';
@@ -39,6 +39,14 @@ const Modal: React.FC<ModalProps> = ({
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCancelRef = useRef(onCancel);
   const loadingRef = useRef(confirmLoading);
+  const [rendered, setRendered] = useState(visible);
+  const [prevVisible, setPrevVisible] = useState(visible);
+
+  // 打开时立即挂载以播放入场动画；关闭时保留挂载直到退出动画结束
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) setRendered(true);
+  }
 
   useEffect(() => {
     onCancelRef.current = onCancel;
@@ -46,23 +54,35 @@ const Modal: React.FC<ModalProps> = ({
   });
 
   useEffect(() => {
-    if (!visible) return;
+    if (visible || !rendered) return;
+    const timer = setTimeout(() => setRendered(false), 170);
+    return () => clearTimeout(timer);
+  }, [visible, rendered]);
+
+  const closing = rendered && !visible;
+
+  useEffect(() => {
+    if (!rendered) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loadingRef.current) {
+      if (event.key === 'Escape' && !loadingRef.current && !closing) {
         onCancelRef.current?.();
       }
     };
     document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [rendered, closing]);
+
+  useEffect(() => {
+    if (!rendered) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     dialogRef.current?.focus({ preventScroll: true });
     return () => {
-      document.removeEventListener('keydown', handleKeyDown);
       document.body.style.overflow = previous;
     };
-  }, [visible]);
+  }, [rendered]);
 
-  if (!visible) return null;
+  if (!rendered) return null;
 
   const defaultFooter = (
     <>
@@ -77,12 +97,13 @@ const Modal: React.FC<ModalProps> = ({
 
   return createPortal(
     <div
-      className={styles.mask}
+      className={cx(styles.mask, closing && styles.maskClosing)}
       onMouseDown={(event) => {
         if (
           event.target === event.currentTarget &&
           maskClosable &&
-          !confirmLoading
+          !confirmLoading &&
+          !closing
         ) {
           onCancel?.();
         }
@@ -93,7 +114,7 @@ const Modal: React.FC<ModalProps> = ({
         role='dialog'
         aria-modal='true'
         tabIndex={-1}
-        className={cx(styles.modal, className)}
+        className={cx(styles.modal, closing && styles.modalClosing, className)}
         style={width !== undefined ? { width } : undefined}
       >
         {title !== undefined && title !== null && (

@@ -50,6 +50,19 @@
   color: var(--np-danger);
   font-size: 12px;
   line-height: 1.45;
+  animation: npFieldErrorIn 200ms var(--np-ease-out) both;
+}
+
+@keyframes npFieldErrorIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .help {

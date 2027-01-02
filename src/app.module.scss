@@ -12,5 +12,18 @@
     display: flex;
     flex-direction: column;
     padding: var(--np-space-1) 0 var(--np-space-6);
+    animation: npPageIn var(--np-dur-slow) var(--np-ease-out) both;
+  }
+}
+
+@keyframes npPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

@@ -26,8 +26,9 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 150ms ease, color 150ms ease,
-    box-shadow 150ms ease;
+  transition: background-color var(--np-dur-fast) var(--np-ease-in-out),
+    color var(--np-dur-fast) var(--np-ease-in-out),
+    box-shadow var(--np-dur-fast) var(--np-ease-out);
 
   &:hover {
     color: var(--np-brand);

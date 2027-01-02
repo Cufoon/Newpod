@@ -41,6 +41,14 @@
   --np-radius: 12px;
   --np-radius-lg: 16px;
 
+  // 动效令牌：克制、顺滑的入场与交互反馈
+  --np-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --np-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --np-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --np-dur-fast: 140ms;
+  --np-dur: 200ms;
+  --np-dur-slow: 280ms;
+
   --np-shadow-sm: 0 1px 2px rgba(20, 32, 60, 0.04);
   --np-shadow-md: 0 8px 24px rgba(20, 40, 80, 0.08);
   --np-shadow-lg: 0 24px 60px rgba(15, 35, 70, 0.18);
@@ -79,8 +87,13 @@
   color: var(--np-text);
   font-size: 14px;
   line-height: 1.45;
-  animation: npToastIn 180ms ease-out;
+  animation: npToastIn 220ms var(--np-ease-out) both;
   pointer-events: auto;
+}
+
+.np-toast.np-toast-closing {
+  animation: npToastOut 160ms var(--np-ease-in-out) both;
+  pointer-events: none;
 }
 
 .np-toast-icon {
@@ -119,12 +132,24 @@
 @keyframes npToastIn {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-8px) scale(0.96);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes npToastOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
   }
 }
 

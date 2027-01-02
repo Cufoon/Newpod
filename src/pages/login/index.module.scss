@@ -25,6 +25,7 @@
   max-width: calc(100% - 32px);
   padding: var(--np-space-8) 0 var(--np-space-6);
   margin: 0 auto;
+  animation: npFadeUp 280ms var(--np-ease-out) both;
 
   .titleLine {
     display: flex;
@@ -101,14 +102,20 @@
     border-radius: var(--np-radius);
     border: 1.5px solid var(--np-border);
     background: var(--np-surface-subtle);
-    transition: border-color 160ms ease, background-color 160ms ease,
-      box-shadow 160ms ease, transform 160ms ease;
+    transition: border-color var(--np-dur) var(--np-ease-in-out),
+      background-color var(--np-dur) var(--np-ease-in-out),
+      box-shadow var(--np-dur-slow) var(--np-ease-out),
+      transform var(--np-dur) var(--np-ease-out);
     font-family: inherit;
 
     &:hover:not(:disabled) {
       border-color: #b7cbff;
       background: var(--np-brand-tint);
-      transform: translateY(-1px);
+      transform: translateY(-2px);
+    }
+
+    &:active:not(:disabled) {
+      transform: translateY(0) scale(0.99);
     }
 
     &:focus-visible {
@@ -145,6 +152,7 @@
     color: var(--np-brand);
     font-size: 14px;
     flex-shrink: 0;
+    animation: npCheckIn 240ms var(--np-ease-spring) both;
   }
 
   .providerDesc {
@@ -159,6 +167,7 @@
     width: 100%;
     box-sizing: border-box;
     margin-top: var(--np-space-5);
+    animation: npFadeUp 220ms var(--np-ease-out) both;
   }
 
   .userMarkItem {
@@ -182,6 +191,30 @@
     margin-top: var(--np-space-4);
     text-align: center;
     line-height: 1.5;
+  }
+}
+
+@keyframes npFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes npCheckIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-25deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
   }
 }
 

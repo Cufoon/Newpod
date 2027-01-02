@@ -12,8 +12,15 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 150ms ease, border-color 150ms ease,
-    color 150ms ease, box-shadow 150ms ease, transform 120ms ease;
+  transition: background-color var(--np-dur-fast) var(--np-ease-in-out),
+    border-color var(--np-dur-fast) var(--np-ease-in-out),
+    color var(--np-dur-fast) var(--np-ease-in-out),
+    box-shadow var(--np-dur) var(--np-ease-out),
+    transform var(--np-dur-fast) var(--np-ease-out);
+
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
 
   &:focus-visible {
     outline: none;
@@ -21,7 +28,8 @@
   }
 
   &:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: translateY(0) scale(0.985);
+    transition-duration: 80ms;
   }
 
   &:disabled {
@@ -63,6 +71,7 @@
   box-shadow: none;
 
   &:hover:not(:disabled) {
+    transform: none;
     background: rgba(22, 93, 255, 0.08);
     color: var(--np-brand);
   }

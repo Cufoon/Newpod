@@ -14,7 +14,12 @@
   border-radius: var(--np-radius);
   background: var(--np-surface);
   box-shadow: var(--np-shadow-md);
-  animation: npPopIn 140ms ease-out;
+  animation: npPopIn 180ms var(--np-ease-spring) both;
+  transform-origin: top right;
+
+  &-closing {
+    animation: npPopOut 130ms var(--np-ease-in-out) both;
+  }
 }
 
 .title {
@@ -41,11 +46,23 @@
 @keyframes npPopIn {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px) scale(0.96);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes npPopOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
   }
 }

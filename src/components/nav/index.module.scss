@@ -38,10 +38,14 @@
       letter-spacing: -0.3px;
       user-select: none;
       cursor: pointer;
-      transition: color 150ms ease;
+      transition: color var(--np-dur-fast) var(--np-ease-in-out);
 
       &:hover {
         color: var(--np-brand);
+
+        .app-header-mark {
+          transform: scale(1.06) rotate(-4deg);
+        }
       }
 
       &:focus-visible {
@@ -61,6 +65,7 @@
       color: #fff;
       font-size: 17px;
       flex: 0 0 auto;
+      transition: transform var(--np-dur) var(--np-ease-spring);
     }
 
     &-right {
@@ -81,7 +86,7 @@
       background: rgba(255, 255, 255, 0.78);
       color: #95a1b3;
       font-size: 15px;
-      transition: border-color 150ms ease, box-shadow 150ms ease;
+      transition: border-color var(--np-dur-fast) var(--np-ease-in-out), box-shadow var(--np-dur-fast) var(--np-ease-in-out);
 
       &:focus-within {
         border-color: #b7cbff;
@@ -160,8 +165,8 @@
         color: var(--np-text-secondary);
         font-size: 13px;
         line-height: 1;
-        transition: border-color 150ms ease, color 150ms ease,
-          background-color 150ms ease;
+        transition: border-color var(--np-dur-fast) var(--np-ease-in-out), color var(--np-dur-fast) var(--np-ease-in-out),
+          background-color var(--np-dur-fast) var(--np-ease-in-out);
 
         &:hover {
           border-color: #b7cbff;
@@ -191,7 +196,7 @@
         border-radius: var(--np-radius-sm);
         background: var(--np-surface-subtle);
         border: 1px solid var(--np-border);
-        transition: border-color 150ms ease;
+        transition: border-color var(--np-dur-fast) var(--np-ease-in-out);
 
         &:hover {
           border-color: #c7d9ff;
@@ -286,11 +291,20 @@
       font-size: 19px;
       user-select: none;
       cursor: pointer;
-      transition: color 150ms ease, background-color 150ms ease;
+      transition: color var(--np-dur-fast) var(--np-ease-in-out),
+        background-color var(--np-dur-fast) var(--np-ease-in-out);
+
+      svg {
+        transition: transform var(--np-dur-slow) var(--np-ease-spring);
+      }
 
       &:hover {
         color: var(--np-brand);
         background: rgba(22, 93, 255, 0.06);
+
+        svg {
+          transform: rotate(45deg);
+        }
       }
 
       &:focus-visible {
