@@ -14,4 +14,6 @@ export { default as RadioGroup } from './radio-group';
 export type { RadioGroupProps, RadioOption } from './radio-group';
 export { default as Field } from './field';
 export type { FieldProps } from './field';
+export { default as SmoothHeight } from './smooth-height';
+export type { SmoothHeightProps } from './smooth-height';
 export * from './icons';

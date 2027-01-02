@@ -1,0 +1,10 @@
+.box {
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+  transition: height var(--np-dur-slow) var(--np-ease-out);
+}
+
+.inner {
+  min-width: 0;
+}

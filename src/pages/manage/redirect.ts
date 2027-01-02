@@ -31,7 +31,13 @@ const Index: React.FC = () => {
               );
               if (matched) {
                 navigate(`/manage/${encodeURIComponent(matched.id)}/record`, {
-                  replace: true
+                  replace: true,
+                  state: {
+                    zoneId: matched.id,
+                    zoneName: matched.name,
+                    zoneStatus: matched.status,
+                    defaultTTL: matched.defaultTTL
+                  }
                 });
                 return;
               }

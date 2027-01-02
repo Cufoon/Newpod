@@ -23,7 +23,7 @@
 - **Accounts** (`src/dns/account.ts`): `{ localId, providerId, label, credentials }` with legacy migration, single-account switching, and `AGGREGATE_ACCOUNT_ID` virtual selection.
 - **Aggregate** (`src/dns/aggregate.ts`): `AggregateProvider` implements `DNSProvider`, namespaces zone IDs as `aggregate:<accountId>:<zoneId>`, routes record operations to owning accounts, merges capabilities and implements `capabilitiesFor(zoneId)`.
 - **UI** (`src/pages/`, `src/components/`): depends only on domain types and `ProviderCapabilities`; never branches on provider id.
-- **UI primitives** (`src/components/ui/`, `src/components/state/`): in-house components and inline SVG icons (no component/icon library); shared `EmptyState` / `ErrorState` / `LoadingState` / skeletons with CSS design tokens in `src/root.scss`.
+- **UI primitives** (`src/components/ui/`, `src/components/state/`): in-house components and inline SVG icons (no component/icon library); shared `EmptyState` / `ErrorState` / `LoadingState` / skeletons with CSS design tokens in `src/root.scss`; `SmoothHeight` animates dynamic content height in forms.
 - **Record grouping** (`src/pages/manage/grouping.ts`): site-specific virtual groups (mail/cert) and reserved labels are isolated in one configurable preset.
 
 ## Rules

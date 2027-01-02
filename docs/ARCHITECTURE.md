@@ -104,3 +104,5 @@ interface DNSError {
 主机记录的「邮箱」「证书」等虚拟分组以及保留标签、邮箱识别关键词属于站点级展示规则，集中放在 `src/pages/manage/grouping.ts` 的 `RecordGroupingConfig` 中。`filterRecordsBySubDomain` / `buildSubDomainOptions` 接受可选配置参数，默认使用 `defaultRecordGrouping`，更换站点预设无需改动筛选与表格/卡片列表逻辑。
 
 页面加载与反馈使用 `src/components/state/` 的通用状态组件：首页与记录管理页通过 `phase: 'loading' | 'ready' | 'error'` 状态机切换骨架屏、空态与错误重试态；手动刷新在顶部居中展示悬浮提示并原地更新同步状态（同步中 → 成功/失败），同时减淡列表，不占用文档流、不引起页面跳动；单条与批量操作通过局部 busy 态与汇总提示反馈结果。`GlobalMessage` 的每次调用都会返回 `ToastHandle`（`update` / `success` / `error` / `warning` / `info` / `close`），用于把一条加载中提示平滑更新为最终结果。
+
+记录管理页的标题与面包屑在域名信息解析完成前显示骨架占位，拿到真实域名后淡入过渡，避免先展示 zoneId 再跳变；首页跳转时会通过路由 state 预填域名摘要，进入管理页立即显示真实域名。`SmoothHeight`（`src/components/ui/smooth-height.tsx`）通过 `ResizeObserver` 监听内容高度并平滑过渡，用于解析记录表单中随记录类型、自动 TTL、CDN 代理等选项显隐变化的字段区域，配合字段错峰淡入动画避免弹窗高度与布局跳变。

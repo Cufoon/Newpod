@@ -29,6 +29,11 @@
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   gap: var(--np-space-4);
   align-items: start;
+
+  > * {
+    min-width: 0;
+    animation: npFormItemIn 260ms var(--np-ease-out) both;
+  }
 }
 
 .fieldGrid {
@@ -46,6 +51,12 @@
   grid-column: 1 / -1;
 }
 
+.fieldItem {
+  min-width: 0;
+  animation: npFormItemIn 280ms var(--np-ease-out) both;
+  animation-delay: calc(var(--np-enter-index, 0) * 28ms);
+}
+
 .gridField.gridField {
   margin-bottom: 0;
 }
@@ -61,6 +72,11 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--np-space-4) var(--np-space-5);
   align-items: start;
+
+  > * {
+    min-width: 0;
+    animation: npFormItemIn 260ms var(--np-ease-out) both;
+  }
 }
 
 .switchRow {
@@ -102,5 +118,17 @@
   .fieldGridMulti,
   .options {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@keyframes npFormItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

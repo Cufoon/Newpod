@@ -328,7 +328,14 @@ const HomePage: React.FC = () => {
                     { '--np-enter-index': Math.min(index, 10) } as CSSProperties
                   }
                   onClick={() =>
-                    navigate(`/manage/${encodeURIComponent(item.zoneId)}/record`)
+                    navigate(`/manage/${encodeURIComponent(item.zoneId)}/record`, {
+                      state: {
+                        zoneId: item.zoneId,
+                        zoneName: item.zone.name,
+                        zoneStatus: item.zone.status,
+                        defaultTTL: item.zone.defaultTTL
+                      }
+                    })
                   }
                 >
                   <div className={styles.homeListItemContent}>

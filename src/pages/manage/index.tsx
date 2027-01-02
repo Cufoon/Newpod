@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import cx from 'classnames';
 import {
   Button,
@@ -55,14 +55,27 @@ interface BatchOutcome {
   error?: DNSError;
 }
 
+/** 首页跳转时携带的域名摘要，用于进入管理页后立即显示真实域名，避免 id → 域名的闪烁 */
+interface ManageRouteState {
+  zoneId?: string;
+  zoneName?: string;
+  zoneStatus?: ZoneStatus;
+  defaultTTL?: number;
+}
+
 type LoadPhase = 'loading' | 'ready' | 'error';
 type ViewMode = 'table' | 'card';
 
 const ManagePage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { zoneId: rawZoneId } = useParams();
   const zoneId = rawZoneId ? decodeURIComponent(rawZoneId) : '';
   const [searchQuery, setSearchQuery] = useSearchParams();
+  const routeState = location.state as ManageRouteState | null;
+  const prefilled =
+    routeState && routeState.zoneId === zoneId ? routeState : null;
+  const prefilledName = prefilled?.zoneName ?? '';
   const [subDomain, setSubDomain] = useState(searchQuery.get('subDomain') || '');
   const [
     multiSelectedId,
@@ -71,9 +84,14 @@ const ManagePage: React.FC = () => {
   ] = useKeepOrderSet<string>();
   const [provider, setProvider] = useState<DNSProvider | null>(null);
   const [providerInfo, setProviderInfo] = useState({ id: '', name: '' });
-  const [zoneName, setZoneName] = useState(zoneId);
-  const [zoneStatus, setZoneStatus] = useState<ZoneStatus>('unknown');
-  const [defaultTTL, setDefaultTTL] = useState<number | undefined>();
+  const [zoneName, setZoneName] = useState(prefilledName || zoneId);
+  const [zoneNameReady, setZoneNameReady] = useState(Boolean(prefilledName));
+  const [zoneStatus, setZoneStatus] = useState<ZoneStatus>(
+    prefilled?.zoneStatus ?? 'unknown'
+  );
+  const [defaultTTL, setDefaultTTL] = useState<number | undefined>(
+    prefilled?.defaultTTL
+  );
   const [originRecords, setOriginRecords] = useState<DNSRecord[]>([]);
   const [phase, setPhase] = useState<LoadPhase>('loading');
   const [errorText, setErrorText] = useState('');
@@ -160,7 +178,7 @@ const ManagePage: React.FC = () => {
       }
       setProviderInfo({ id: resolvedProviderId, name: resolvedProviderName });
 
-      let resolvedZoneName = zoneId;
+      let resolvedZoneName = prefilledName || zoneId;
       const zoneRes = await p.listZones();
       if (!living) return;
       if (zoneRes.ok) {
@@ -172,6 +190,8 @@ const ManagePage: React.FC = () => {
           setDefaultTTL(zone.defaultTTL);
         }
       }
+      // 域名解析完成后再展示标题，避免先出现 zoneId 再跳变为真实域名
+      setZoneNameReady(true);
       const recRes = await p.listRecords(zoneId);
       if (!living) return;
       if (!recRes.ok) {
@@ -189,7 +209,7 @@ const ManagePage: React.FC = () => {
     return () => {
       living = false;
     };
-  }, [zoneId, navigate, reloadKey]);
+  }, [zoneId, navigate, reloadKey, prefilledName]);
 
   const reload = () => {
     setPhase('loading');
@@ -549,11 +569,33 @@ const ManagePage: React.FC = () => {
           <div className={styles.breadcrumb}>
             域名
             <ChevronRightIcon />
-            <span className={styles.crumbZone}>{zoneName}</span>
+            <span className={styles.crumbZone}>
+              {zoneNameReady ? (
+                <span key={zoneName} className={styles.zoneNameSwap}>
+                  {zoneName}
+                </span>
+              ) : (
+                <span
+                  className={styles.crumbZoneSkeleton}
+                  aria-hidden='true'
+                />
+              )}
+            </span>
             <ChevronRightIcon />
             <span>解析记录</span>
           </div>
-          <h1 className={styles.pageTitle}>{zoneName}</h1>
+          <h1 className={styles.pageTitle} aria-busy={!zoneNameReady}>
+            {zoneNameReady ? (
+              <span key={zoneName} className={styles.zoneNameSwap}>
+                {zoneName}
+              </span>
+            ) : (
+              <span
+                className={styles.titleSkeleton}
+                aria-label='正在获取域名信息'
+              />
+            )}
+          </h1>
         </div>
         <div className={styles.headActions}>
           <Button
