@@ -51,12 +51,29 @@ const ToastView: React.FC<{ list: ToastItem[] }> = ({ list }) => (
           .filter(Boolean)
           .join(' ')}
       >
-        <span className='np-toast-icon'>{ICONS[item.type]}</span>
+        <span key={item.type} className='np-toast-icon'>
+          {ICONS[item.type]}
+        </span>
         <span className='np-toast-content'>{item.content}</span>
       </div>
     ))}
   </div>
 );
+
+export interface ToastHandle {
+  /** 手动关闭当前提示 */
+  close: () => void;
+  /** 原地更新提示类型与内容，不产生新的提示条 */
+  update: (
+    type: ToastType,
+    content: React.ReactNode,
+    duration?: number
+  ) => void;
+  success: (content: React.ReactNode, duration?: number) => void;
+  error: (content: React.ReactNode, duration?: number) => void;
+  warning: (content: React.ReactNode, duration?: number) => void;
+  info: (content: React.ReactNode, duration?: number) => void;
+}
 
 let root: Root | null = null;
 let items: ToastItem[] = [];
@@ -77,45 +94,81 @@ const render = () => {
   ensureRoot().render(<ToastView list={items} />);
 };
 
+const clearCloseTimer = (id: number) => {
+  const timer = timers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    timers.delete(id);
+  }
+};
+
+const scheduleClose = (id: number, duration: number) => {
+  clearCloseTimer(id);
+  if (duration > 0) {
+    timers.set(
+      id,
+      setTimeout(() => closeItem(id), duration)
+    );
+  }
+};
+
+function closeItem(id: number) {
+  clearCloseTimer(id);
+  if (exitTimers.has(id)) return;
+  if (!items.some((item) => item.id === id)) return;
+  items = items.map((item) =>
+    item.id === id ? { ...item, closing: true } : item
+  );
+  render();
+  exitTimers.set(
+    id,
+    setTimeout(() => {
+      exitTimers.delete(id);
+      items = items.filter((item) => item.id !== id);
+      render();
+    }, 170)
+  );
+}
+
 const push = (
   type: ToastType,
   content: React.ReactNode,
   duration: number
-): (() => void) => {
+): ToastHandle => {
   const id = nextId;
   nextId += 1;
   items = [...items, { id, type, content }];
   render();
+  scheduleClose(id, duration);
 
-  const close = () => {
-    const timer = timers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      timers.delete(id);
-    }
-    if (exitTimers.has(id)) return;
-    if (!items.some((item) => item.id === id)) return;
+  const update = (
+    nextType: ToastType,
+    nextContent: React.ReactNode,
+    nextDuration = 2000
+  ) => {
+    const target = items.find((item) => item.id === id);
+    if (!target || target.closing) return;
     items = items.map((item) =>
-      item.id === id ? { ...item, closing: true } : item
+      item.id === id
+        ? { ...item, type: nextType, content: nextContent }
+        : item
     );
     render();
-    exitTimers.set(
-      id,
-      setTimeout(() => {
-        exitTimers.delete(id);
-        items = items.filter((item) => item.id !== id);
-        render();
-      }, 170)
-    );
+    scheduleClose(id, nextDuration);
   };
 
-  if (duration > 0) {
-    timers.set(
-      id,
-      setTimeout(close, duration)
-    );
-  }
-  return close;
+  return {
+    close: () => closeItem(id),
+    update,
+    success: (nextContent, nextDuration = 2000) =>
+      update('success', nextContent, nextDuration),
+    error: (nextContent, nextDuration = 2000) =>
+      update('error', nextContent, nextDuration),
+    warning: (nextContent, nextDuration = 2000) =>
+      update('warning', nextContent, nextDuration),
+    info: (nextContent, nextDuration = 2000) =>
+      update('info', nextContent, nextDuration)
+  };
 };
 
 export const GlobalMessage = {
@@ -158,7 +211,7 @@ class MessageLoading {
     this.clearTimer();
     this.closeCloser();
     this.timerId = setTimeout(() => {
-      this.closer = GlobalMessage.loading(content, 60000);
+      this.closer = GlobalMessage.loading(content, 60000).close;
     }, this.delay);
   }
 

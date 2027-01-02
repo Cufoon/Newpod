@@ -103,4 +103,4 @@ interface DNSError {
 
 主机记录的「邮箱」「证书」等虚拟分组以及保留标签、邮箱识别关键词属于站点级展示规则，集中放在 `src/pages/manage/grouping.ts` 的 `RecordGroupingConfig` 中。`filterRecordsBySubDomain` / `buildSubDomainOptions` 接受可选配置参数，默认使用 `defaultRecordGrouping`，更换站点预设无需改动筛选与表格/卡片列表逻辑。
 
-页面加载与反馈使用 `src/components/state/` 的通用状态组件：首页与记录管理页通过 `phase: 'loading' | 'ready' | 'error'` 状态机切换骨架屏、空态与错误重试态；手动刷新只显示轻量同步条并减淡列表，避免整页闪白；单条与批量操作通过局部 busy 态与汇总提示反馈结果。
+页面加载与反馈使用 `src/components/state/` 的通用状态组件：首页与记录管理页通过 `phase: 'loading' | 'ready' | 'error'` 状态机切换骨架屏、空态与错误重试态；手动刷新在顶部居中展示悬浮提示并原地更新同步状态（同步中 → 成功/失败），同时减淡列表，不占用文档流、不引起页面跳动；单条与批量操作通过局部 busy 态与汇总提示反馈结果。`GlobalMessage` 的每次调用都会返回 `ToastHandle`（`update` / `success` / `error` / `warning` / `info` / `close`），用于把一条加载中提示平滑更新为最终结果。

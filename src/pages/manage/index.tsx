@@ -11,8 +11,7 @@ import {
   Modal,
   PlusIcon,
   RefreshIcon,
-  SearchIcon,
-  SpinnerIcon
+  SearchIcon
 } from '$components/ui';
 import { ProviderTag } from '$components/provider-tag';
 import {
@@ -113,19 +112,25 @@ const ManagePage: React.FC = () => {
     [provider, zoneId]
   );
 
-  const loadRecords = useCallback(async () => {
-    if (!provider || !zoneId) return false;
-    const res = await provider.listRecords(zoneId);
-    if (!res.ok) {
-      reportProviderError(res.error, '加载');
-      return false;
-    }
-    setOriginRecords(
-      res.data.sort((a, b) => recordListSorter(a, b, zoneName))
-    );
-    setSyncedAt(formatClock(new Date()));
-    return true;
-  }, [provider, zoneId, zoneName]);
+  const loadRecords = useCallback(
+    async (options?: { silent?: boolean }): Promise<Result<number>> => {
+      if (!provider || !zoneId) {
+        return fail('panel', '未加载供应商', { kind: 'auth' });
+      }
+      const res = await provider.listRecords(zoneId);
+      if (!res.ok) {
+        if (!options?.silent) reportProviderError(res.error, '加载');
+        return res;
+      }
+      const sorted = res.data.sort((a, b) =>
+        recordListSorter(a, b, zoneName)
+      );
+      setOriginRecords(sorted);
+      setSyncedAt(formatClock(new Date()));
+      return { ok: true, data: sorted.length };
+    },
+    [provider, zoneId, zoneName]
+  );
 
   useEffect(() => {
     let living = true;
@@ -233,9 +238,15 @@ const ManagePage: React.FC = () => {
   const onRefresh = () => {
     if (timerRef.current !== null || phase !== 'ready') return;
     setInRefresh(true);
+    const toast = GlobalMessage.loading('正在同步最新解析记录…', 0);
     timerRef.current = setTimeout(async () => {
       try {
-        await loadRecords();
+        const res = await loadRecords({ silent: true });
+        if (res.ok) {
+          toast.success(`同步完成，共 ${res.data} 条记录`, 2200);
+        } else {
+          toast.error(`同步失败：${res.error.message}`, 3200);
+        }
       } finally {
         timerRef.current = null;
         setInRefresh(false);
@@ -636,13 +647,6 @@ const ManagePage: React.FC = () => {
             </div>
           )}
         </div>
-
-        {inRefresh && (
-          <div className={styles.refreshBar} role='status' aria-live='polite'>
-            <SpinnerIcon className='np-spin' />
-            <span>正在同步最新解析记录...</span>
-          </div>
-        )}
 
         {phase === 'loading' && (
           <div aria-busy='true' aria-label='正在加载解析记录'>

@@ -33,6 +33,7 @@
 - `enabled` (pause/resume resolution) and `proxied` (CDN proxy) are distinct concepts; gate UI on capabilities.
 - All provider methods return `Result<T>` with `DNSError`, never throw to UI; `listRecords` fetches all pages.
 - Add a new provider by adding `src/dns/providers/<id>/` + one `registerProvider(...)` line; see `docs/ARCHITECTURE.md`.
+- After each change passes `tsc --noEmit`, `pnpm lint`, `pnpm test`, and `pnpm build`, commit it to `Cufoon/Newpod main` and deploy to Vercel by replacing `newpod/` (`scripts/deploy-newpod.mjs`) without waiting for an extra prompt.
 
 ## Code Style
 - Prettier: single quotes, trailing commas: none

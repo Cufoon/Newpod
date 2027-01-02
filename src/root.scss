@@ -100,6 +100,7 @@
   display: inline-flex;
   flex-shrink: 0;
   font-size: 16px;
+  animation: npToastIconIn 220ms var(--np-ease-spring) both;
 }
 
 .np-toast-success .np-toast-icon {
@@ -156,6 +157,18 @@
 @keyframes npToastSpin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes npToastIconIn {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
